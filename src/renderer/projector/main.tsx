@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { SlideView } from '../../core/types';
-import { FitText } from '../shared/FitText';
+import { Stage } from '../shared/Stage';
 import '../styles.css';
 
 function ProjectorApp(): React.JSX.Element {
@@ -19,17 +19,9 @@ function ProjectorApp(): React.JSX.Element {
     };
   }, []);
 
-  if (view.kind === 'blank') return <div className="projector projector-blank" aria-hidden="true" />;
-  if (view.kind === 'logo') {
-    return (
-      <div className="projector">
-        <FitText lines={['Welcome']} maxFontPx={220} />
-      </div>
-    );
-  }
   return (
     <div className="projector">
-      <FitText lines={view.lines} />
+      <Stage view={view} />
     </div>
   );
 }
