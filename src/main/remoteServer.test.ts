@@ -10,6 +10,7 @@ const view: OperatorView = {
   next: null,
   upcoming: [],
   song: null,
+  preService: [],
   outline: []
 };
 

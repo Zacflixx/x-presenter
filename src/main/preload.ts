@@ -1,6 +1,6 @@
-import { contextBridge, ipcRenderer } from 'electron';
+﻿import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from '../core/ipc';
-import type { AppAction, EditableSong, OutputName, XPApi } from '../core/ipc';
+import type { AppAction, EditableSong, MenuCommand, OutputName, XPApi } from '../core/ipc';
 import type { AppSnapshot, MediaRef, SetlistItem, SlideView, StageView } from '../core/types';
 
 function subscribe<T>(channel: string, callback: (value: T) => void): () => void {
@@ -24,7 +24,9 @@ const api: XPApi = {
   getProjectorView: () => ipcRenderer.invoke(CHANNELS.getProjectorView) as Promise<SlideView>,
   onProjectorView: (callback) => subscribe<SlideView>(CHANNELS.projectorView, callback),
   getStageView: () => ipcRenderer.invoke(CHANNELS.getStageView) as Promise<StageView>,
-  onStageView: (callback) => subscribe<StageView>(CHANNELS.stageView, callback)
+  onStageView: (callback) => subscribe<StageView>(CHANNELS.stageView, callback),
+  onMenu: (callback) => subscribe<MenuCommand>(CHANNELS.menu, callback)
 };
 
 contextBridge.exposeInMainWorld('xp', api);
+

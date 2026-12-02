@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+﻿import { join } from 'node:path';
 import { BrowserWindow, powerSaveBlocker, screen } from 'electron';
 import type { Display } from 'electron';
 import type { ProjectorStatus } from '../core/types';
@@ -37,6 +37,7 @@ export interface OutputConfig {
   readonly htmlFile: string;
   readonly preload: string;
   readonly title: string;
+  readonly icon?: string;
   readonly viewChannel: string;
   readonly getView: () => unknown;
   readonly getRemembered: () => StoredScreen | null;
@@ -97,6 +98,7 @@ export class OutputWindow {
       backgroundColor: '#000000',
       autoHideMenuBar: true,
       title: this.cfg.title,
+      ...(this.cfg.icon ? { icon: this.cfg.icon } : {}),
       webPreferences: { preload: this.cfg.preload, contextIsolation: true, nodeIntegration: false, sandbox: false }
     });
     this.win = win;
@@ -202,3 +204,4 @@ export class OutputWindow {
     }, 500);
   }
 }
+

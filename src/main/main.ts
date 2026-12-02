@@ -1,17 +1,19 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+﻿import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, screen, session } from 'electron';
 import type { Display } from 'electron';
 import { CHANNELS } from '../core/ipc';
-import type { AppAction, OutputName } from '../core/ipc';
+import type { AppAction, MenuCommand, OutputName } from '../core/ipc';
+import { convertSongFile } from '../core/importers';
 import type { PresenterCommand } from '../core/presenter';
 import { buildRemoteUrl, pickLanAddress } from '../core/remote';
 import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, MediaRef, RemoteInfo } from '../core/types';
 import { importImage, MEDIA_EXTENSIONS } from './media';
+import { buildMenu } from './menu';
 import { AppModel } from './model';
 import { lockDown, OutputWindow } from './outputWindow';
 import { FilePersistence } from './persistence';
@@ -20,6 +22,7 @@ import { RemoteServer } from './remoteServer';
 const PRELOAD = join(__dirname, 'preload.js');
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const MEDIA_SCHEME = 'xp-media';
+const ICON_PATH = join(__dirname, '..', '..', '..', 'build', 'icon.png');
 
 // Pictures are served to the windows through our own address, so they can be shown without
 // giving the pages access to the file system. This must be registered before the app is ready.
@@ -76,6 +79,10 @@ function snapshot(): AppSnapshot {
   const info = remoteInfo();
   lastRemoteUrl = info.url;
   return {
+    timers: parts.timers,
+    activeMessageId: parts.activeMessageId,
+    canUndo: parts.canUndo,
+    canRedo: parts.canRedo,
     serviceTitle: parts.serviceTitle,
     currentServiceId: parts.currentServiceId,
     services: parts.services,
@@ -90,8 +97,47 @@ function snapshot(): AppSnapshot {
   };
 }
 
+let menuKey = '';
+
+/** Rebuilds the menu bar when something it shows has changed (screens, undo and redo, open windows). */
+function updateMenu(snap: AppSnapshot): void {
+  const key = JSON.stringify([snap.displays.map((d) => d.id), snap.projector.open, snap.stage.open, snap.canUndo, snap.canRedo]);
+  if (key === menuKey) return;
+  menuKey = key;
+  Menu.setApplicationMenu(
+    buildMenu({
+      displays: snap.displays,
+      projectorOpen: snap.projector.open,
+      stageOpen: snap.stage.open,
+      canUndo: snap.canUndo,
+      canRedo: snap.canRedo,
+      operator: () => operator,
+      send: sendMenu,
+      act: handleAction,
+      openOutput: (name, id) => {
+        const display = screen.getAllDisplays().find((d) => d.id === id);
+        if (display) outputOf(name).open(display);
+      },
+      closeOutput: (name) => outputOf(name).close()
+    })
+  );
+}
+
+function sendMenu(command: MenuCommand): void {
+  if (operator && !operator.isDestroyed()) {
+    if (operator.isMinimized()) operator.restore();
+    operator.focus();
+    operator.webContents.send(CHANNELS.menu, command);
+  }
+}
+
 function pushAll(): void {
-  if (operator && !operator.isDestroyed()) operator.webContents.send(CHANNELS.snapshot, snapshot());
+  if (operator && !operator.isDestroyed()) {
+    const snap = snapshot();
+    operator.webContents.send(CHANNELS.snapshot, snap);
+    operator.setTitle(`${snap.serviceTitle} \u2014 X-Presenter`);
+    updateMenu(snap);
+  }
   projector?.push();
   stage?.push();
   remote?.broadcast();
@@ -105,9 +151,10 @@ function createOperator(): void {
     height: 900,
     minWidth: 1180,
     minHeight: 720,
-    backgroundColor: '#0B1020',
+    backgroundColor: '#161618',
     title: 'X-Presenter',
-    autoHideMenuBar: true,
+    icon: nativeImage.createFromPath(ICON_PATH),
+    autoHideMenuBar: false,
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: false }
   });
   operator = win;
@@ -158,7 +205,7 @@ async function chooseFiles(options: Electron.OpenDialogOptions): Promise<string[
 async function importFiles(): Promise<number> {
   const paths = await chooseFiles(
     pickerOptions('Import songs', ['openFile', 'multiSelections'], [
-      { name: 'Song files', extensions: ['txt', 'cho', 'crd', 'chordpro', 'chopro', 'pro'] },
+      { name: 'Song files', extensions: ['txt', 'cho', 'crd', 'chordpro', 'chopro', 'pro', 'xml', 'show'] },
       { name: 'All files', extensions: ['*'] }
     ])
   );
@@ -173,7 +220,12 @@ async function importFiles(): Promise<number> {
         problems.push(`${name} is too large`);
         continue;
       }
-      const problem = model.importSource(await readFile(path, 'utf8'), name);
+      const converted = convertSongFile(basename(path), await readFile(path, 'utf8'));
+      if (!converted) {
+        problems.push(`${name} is not a song file X-Presenter understands`);
+        continue;
+      }
+      const problem = model.importSource(converted.source, converted.title || name);
       if (problem) problems.push(`${name}: no lyrics found`);
       else added++;
     } catch {
@@ -192,7 +244,9 @@ async function pickImage(): Promise<MediaRef | null> {
   const path = paths[0];
   if (!path) return null;
   try {
-    return importImage(path, mediaDir);
+    const ref = importImage(path, mediaDir);
+    model.addMedia(ref);
+    return ref;
   } catch (error) {
     notice = error instanceof Error ? error.message : 'That picture could not be used.';
     pushAll();
@@ -264,6 +318,7 @@ function makeOutputs(): void {
     htmlFile: 'projector.html',
     preload: PRELOAD,
     title: 'X-Presenter projector',
+    icon: ICON_PATH,
     viewChannel: CHANNELS.projectorView,
     getView: () => model.projectorView(),
     getRemembered: () => model.getSettings().projector,
@@ -274,6 +329,7 @@ function makeOutputs(): void {
     htmlFile: 'stage.html',
     preload: PRELOAD,
     title: 'X-Presenter stage display',
+    icon: ICON_PATH,
     viewChannel: CHANNELS.stageView,
     getView: () => model.stageView(),
     getRemembered: () => model.getSettings().stage,
@@ -326,6 +382,11 @@ if (!app.requestSingleInstanceLock()) {
     setInterval(() => {
       if (remoteInfo().url !== lastRemoteUrl) pushAll();
     }, 5000).unref();
+
+    // Once a second: stop countdowns that ran out, and redraw the screens while one is running.
+    setInterval(() => {
+      if (model.tick()) pushAll();
+    }, 1000).unref();
   });
 
   app.on('before-quit', () => {
@@ -334,3 +395,4 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('window-all-closed', () => app.quit());
 }
+

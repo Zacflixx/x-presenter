@@ -277,6 +277,183 @@ describe('AppModel: saved services', () => {
   });
 });
 
+/** A model whose clock we control. */
+function makeTimedModel(store: Persistence = new MemoryPersistence()): { model: AppModel; setNow: (ms: number) => void } {
+  let now = NOW.getTime();
+  let n = 0;
+  const model = new AppModel(
+    store,
+    { newId: () => `t${++n}`, newToken: () => 'token-token-token', now: () => new Date(now) },
+    () => undefined
+  );
+  return { model, setNow: (ms) => (now = ms) };
+}
+
+describe('AppModel: countdown, clock and messages', () => {
+  it('runs a countdown on the screen and stops it at zero', () => {
+    const { model, setNow } = makeTimedModel();
+    model.dispatch({ type: 'item/add', draft: { kind: 'countdown', title: 'Starting soon', minutes: 5 }, background: null });
+    const item = model.operatorView().outline.find((o) => o.itemKind === 'countdown');
+    if (!item) throw new Error('no countdown');
+    model.dispatch({ type: 'jump', itemIndex: item.itemIndex, sectionIndex: 0 });
+    expect(model.projectorView()).toMatchObject({ lines: ['5:00', 'Starting soon'] });
+
+    const start = NOW.getTime();
+    model.dispatch({ type: 'timer/countdown', itemId: item.itemId, op: 'start' });
+    setNow(start + 61_000);
+    expect(model.projectorView()).toMatchObject({ lines: ['3:59', 'Starting soon'] });
+    expect(model.tick()).toBe(true);
+
+    model.dispatch({ type: 'timer/countdown', itemId: item.itemId, op: 'pause' });
+    setNow(start + 600_000);
+    expect(model.projectorView()).toMatchObject({ lines: ['3:59', 'Starting soon'] });
+    expect(model.tick()).toBe(false);
+
+    model.dispatch({ type: 'timer/countdown', itemId: item.itemId, op: 'start' });
+    setNow(start + 600_000 + 300_000);
+    expect(model.tick()).toBe(true); // runs out and settles
+    expect(model.projectorView()).toMatchObject({ lines: ['0:00', 'Starting soon'] });
+    expect(model.tick()).toBe(false);
+
+    model.dispatch({ type: 'timer/countdown', itemId: item.itemId, op: 'reset' });
+    expect(model.projectorView()).toMatchObject({ lines: ['5:00', 'Starting soon'] });
+    expect(model.dispatch({ type: 'timer/countdown', itemId: 'nope', op: 'start' })).toMatch(/could not be found/);
+  });
+
+  it('starts the service clock on the first live slide, and keeps it with the service across a restart', () => {
+    const store = new MemoryPersistence();
+    const { model, setNow } = makeTimedModel(store);
+    expect(model.snapshot().timers.clock.startedAt).toBeNull();
+    model.dispatch({ type: 'next' });
+    const startedAt = model.snapshot().timers.clock.startedAt;
+    expect(startedAt).toBe(NOW.getTime());
+    setNow(NOW.getTime() + 5000);
+    model.dispatch({ type: 'timer/clock', op: 'pause' });
+    expect(model.snapshot().timers.clock.elapsedMs).toBe(5000);
+    model.dispatch({ type: 'timer/clock', op: 'planned', minutes: 90 });
+
+    const again = makeTimedModel(store).model.snapshot().timers.clock;
+    expect(again.elapsedMs).toBe(5000);
+    expect(again.plannedMin).toBe(90);
+    model.dispatch({ type: 'timer/clock', op: 'reset' });
+    expect(model.snapshot().timers.clock.elapsedMs).toBe(0);
+  });
+
+  it('shows and hides a quick message over the slides', () => {
+    const { model } = makeModel();
+    const messages = model.appSettings().messages;
+    expect(messages.length).toBeGreaterThan(0);
+    const first = messages[0];
+    if (!first) throw new Error('no message');
+    model.dispatch({ type: 'next' });
+    expect(model.projectorView()).toMatchObject({ kind: 'lyrics', message: null });
+    model.dispatch({ type: 'message/show', id: first.id });
+    expect(model.projectorView()).toMatchObject({ message: first.text });
+    model.dispatch({ type: 'blank' });
+    expect(model.projectorView()).toEqual({ kind: 'blank' });
+    model.dispatch({ type: 'message/show', id: null });
+    model.dispatch({ type: 'settings/messages', messages: [{ id: '', text: '  New message  ' }, { id: 'x', text: '   ' }] });
+    expect(model.appSettings().messages.map((m) => m.text)).toEqual(['New message']);
+    expect(model.snapshot().activeMessageId).toBeNull();
+  });
+
+  it('keeps a media library and removes entries', () => {
+    const { model } = makeModel();
+    model.addMedia({ file: 'abc-1.png', name: 'Valley dusk', maxLuminance: 0.4 });
+    model.addMedia({ file: 'abc-1.png', name: 'Duplicate', maxLuminance: 0.4 });
+    expect(model.appSettings().media).toEqual([{ file: 'abc-1.png', name: 'Valley dusk', maxLuminance: 0.4 }]);
+    model.dispatch({ type: 'media/remove', file: 'abc-1.png' });
+    expect(model.appSettings().media).toEqual([]);
+  });
+});
+
+describe('AppModel: reordering', () => {
+  it('moves setlist items to a position and slides within a song, for this service only', () => {
+    const { model } = makeModel();
+    model.dispatch(song('Be Thou My Vision', BE_THOU_MY_VISION_CHORDPRO));
+    const vision = model.snapshot().songs.find((s) => s.title === 'Be Thou My Vision');
+    if (!vision) throw new Error('missing song');
+    model.dispatch({ type: 'setlist/add', songId: vision.id });
+    const ids = model.operatorView().outline.map((o) => o.itemId);
+    model.dispatch({ type: 'setlist/reorder', itemId: ids[1] ?? '', toIndex: 0 });
+    expect(model.operatorView().outline.map((o) => o.title)).toEqual(['Be Thou My Vision', 'Amazing Grace']);
+
+    const itemId = model.operatorView().outline[0]?.itemId ?? '';
+    model.dispatch({ type: 'item/slideMove', itemId, from: 3, to: 0 }); // the last chorus to the front
+    model.dispatch({ type: 'jump', itemIndex: 0, sectionIndex: 0 });
+    expect(model.operatorView().song?.slides.map((s) => s.short)).toEqual(['C', 'V1', 'C', 'V2']);
+    expect(model.operatorView().song?.customOrder).toBe(true);
+    expect(model.dispatch({ type: 'item/slideMove', itemId: ids[0] ?? '', from: 0, to: 1 })).toBeNull();
+
+    model.dispatch({ type: 'item/slideReset', itemId });
+    expect(model.operatorView().song?.slides.map((s) => s.short)).toEqual(['V1', 'C', 'V2', 'C']);
+    expect(model.operatorView().song?.customOrder).toBe(false);
+
+    // Moving a slide away and straight back leaves no custom order behind.
+    model.dispatch({ type: 'item/slideMove', itemId, from: 0, to: 2 });
+    expect(model.operatorView().song?.customOrder).toBe(true);
+    model.dispatch({ type: 'item/slideMove', itemId, from: 2, to: 0 });
+    expect(model.operatorView().song?.customOrder).toBe(false);
+  });
+
+  it('refuses to reorder slides of an item that is not a song', () => {
+    const { model } = makeModel();
+    model.dispatch({ type: 'item/add', draft: { kind: 'notice', title: 'T', body: 'B' }, background: null });
+    const notice = model.operatorView().outline.find((o) => o.itemKind === 'notice');
+    expect(model.dispatch({ type: 'item/slideMove', itemId: notice?.itemId ?? '', from: 0, to: 1 })).toMatch(/Only song slides/);
+  });
+});
+
+describe('AppModel: undo and redo', () => {
+  it('undoes and redoes setlist and song edits, but not moving between slides', () => {
+    const { model } = makeModel();
+    expect(model.snapshot().canUndo).toBe(false);
+    expect(model.dispatch({ type: 'history/undo' })).toMatch(/Nothing to undo/);
+
+    model.dispatch({ type: 'next' });
+    expect(model.snapshot().canUndo).toBe(false);
+
+    model.dispatch({ type: 'item/add', draft: { kind: 'welcome' }, background: null });
+    model.dispatch({ type: 'item/add', draft: { kind: 'closing', text: 'Bye' }, background: null });
+    expect(model.operatorView().outline).toHaveLength(3);
+    expect(model.snapshot().canUndo).toBe(true);
+
+    model.dispatch({ type: 'history/undo' });
+    expect(model.operatorView().outline).toHaveLength(2);
+    expect(model.snapshot().canRedo).toBe(true);
+    model.dispatch({ type: 'history/undo' });
+    expect(model.operatorView().outline).toHaveLength(1);
+    model.dispatch({ type: 'history/redo' });
+    expect(model.operatorView().outline).toHaveLength(2);
+    model.dispatch({ type: 'item/add', draft: { kind: 'welcome' }, background: null });
+    expect(model.snapshot().canRedo).toBe(false);
+  });
+
+  it('undoes a deleted song and a song edit', () => {
+    const { model } = makeModel();
+    const id = model.snapshot().songs[0]?.id ?? '';
+    model.dispatch({ type: 'song/save', id, title: 'Renamed', source: AMAZING_GRACE_PLAIN, background: null });
+    expect(model.getEditable(id)?.title).toBe('Renamed');
+    model.dispatch({ type: 'history/undo' });
+    expect(model.getEditable(id)?.title).toBe('Amazing Grace');
+
+    model.dispatch({ type: 'song/delete', id });
+    expect(model.snapshot().songs).toHaveLength(0);
+    expect(model.operatorView().outline).toHaveLength(0);
+    model.dispatch({ type: 'history/undo' });
+    expect(model.snapshot().songs).toHaveLength(1);
+    expect(model.operatorView().outline).toHaveLength(1);
+  });
+
+  it('forgets history when another service is opened', () => {
+    const { model } = makeModel();
+    model.dispatch({ type: 'item/add', draft: { kind: 'welcome' }, background: null });
+    expect(model.snapshot().canUndo).toBe(true);
+    model.dispatch({ type: 'service/new', title: 'Other', date: '2026-12-20' });
+    expect(model.snapshot().canUndo).toBe(false);
+  });
+});
+
 describe('persistence', () => {
   it('drops malformed entries instead of crashing', () => {
     const data = parseStoredData(

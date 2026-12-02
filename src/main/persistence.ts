@@ -1,11 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+﻿import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DEFAULT_WELCOME } from '../core/decks';
 import type { Cursor } from '../core/presenter';
 import { cleanTitle, isIsoDate, newService, START_CURSOR } from '../core/services';
 import type { ServiceRecord } from '../core/services';
 import { DEFAULT_BACKGROUND, isHexColor } from '../core/style';
-import type { Background, SetlistItem, Welcome } from '../core/types';
+import { DEFAULT_PLANNED_MIN, EMPTY_TIMERS } from '../core/timers';
+import type { Background, CountdownState, MediaEntry, QuickMessage, ServiceTimers, SetlistItem, Welcome } from '../core/types';
 
 export interface StoredSong {
   readonly id: string;
@@ -32,6 +33,8 @@ export interface StoredSettings {
   readonly remotePort: number;
   readonly welcome: Welcome;
   readonly defaultBackground: Background;
+  readonly messages: readonly QuickMessage[];
+  readonly media: readonly MediaEntry[];
 }
 
 export interface StoredData {
@@ -48,6 +51,12 @@ export interface Persistence {
 }
 
 export const DEFAULT_REMOTE_PORT = 8080;
+
+/** Starter quick messages. Edit them from the Timers & messages panel. */
+export const DEFAULT_MESSAGES: readonly QuickMessage[] = [
+  { id: 'm-phones', text: 'Please silence your phones' },
+  { id: 'm-creche', text: 'Creche is on the first floor' }
+];
 
 /** Things the loader needs from outside, so it stays testable. */
 export interface LoadDeps {
@@ -107,8 +116,10 @@ function parseCursor(raw: unknown): Cursor {
 
 function parseItem(raw: unknown, songIds: ReadonlySet<string>): SetlistItem | null {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null;
+  const order = Array.isArray(raw.order) && raw.order.length <= 500 && (raw.order as unknown[]).every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 0) ? { order: raw.order as number[] } : {};
   const common = {
     id: raw.id,
+    ...order,
     ...(typeof raw.cue === 'string' && raw.cue.trim() !== '' ? { cue: raw.cue.slice(0, 300) } : {}),
     ...(parseBackground(raw.background) ? { background: parseBackground(raw.background) as Background } : {})
   };
@@ -128,6 +139,10 @@ function parseItem(raw: unknown, songIds: ReadonlySet<string>): SetlistItem | nu
       return { ...common, kind: 'welcome' };
     case 'closing':
       return typeof raw.text === 'string' ? { ...common, kind: 'closing', text: raw.text.slice(0, 2000) } : null;
+    case 'countdown':
+      return typeof raw.title === 'string' && isNum(raw.minutes)
+        ? { ...common, kind: 'countdown', title: raw.title.slice(0, 120), minutes: Math.min(180, Math.max(1, Math.round(raw.minutes))) }
+        : null;
     default:
       return null;
   }
@@ -141,6 +156,43 @@ function parseItems(raw: unknown, songIds: ReadonlySet<string>): SetlistItem[] {
     if (item) items.push(item);
   }
   return items;
+}
+
+function parseTimers(raw: unknown): ServiceTimers {
+  if (!isRecord(raw)) return EMPTY_TIMERS;
+  const c = isRecord(raw.clock) ? raw.clock : {};
+  const clock = {
+    startedAt: isNum(c.startedAt) ? c.startedAt : null,
+    elapsedMs: isNum(c.elapsedMs) && c.elapsedMs >= 0 ? c.elapsedMs : 0,
+    plannedMin: isNum(c.plannedMin) ? Math.min(600, Math.max(1, Math.round(c.plannedMin))) : DEFAULT_PLANNED_MIN
+  };
+  const countdowns: Record<string, CountdownState> = {};
+  if (isRecord(raw.countdowns)) {
+    for (const [id, v] of Object.entries(raw.countdowns)) {
+      if (isRecord(v) && isNum(v.remainingMs)) countdowns[id] = { endsAt: isNum(v.endsAt) ? v.endsAt : null, remainingMs: Math.max(0, v.remainingMs) };
+    }
+  }
+  return { clock, countdowns };
+}
+
+function parseMessages(raw: unknown): QuickMessage[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: QuickMessage[] = [];
+  for (const m of raw as unknown[]) {
+    if (isRecord(m) && typeof m.id === 'string' && typeof m.text === 'string' && m.text.trim() !== '') out.push({ id: m.id, text: m.text.slice(0, 120) });
+  }
+  return out.slice(0, 20);
+}
+
+function parseMedia(raw: unknown): MediaEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: MediaEntry[] = [];
+  for (const m of raw as unknown[]) {
+    if (isRecord(m) && typeof m.file === 'string' && /^[a-z0-9-]+\.(png|jpg)$/.test(m.file) && isNum(m.maxLuminance)) {
+      out.push({ file: m.file, name: typeof m.name === 'string' ? m.name.slice(0, 60) : 'Picture', maxLuminance: Math.min(1, Math.max(0, m.maxLuminance)) });
+    }
+  }
+  return out.slice(0, 200);
 }
 
 function parseWelcome(raw: unknown): Welcome {
@@ -174,7 +226,8 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
           title: cleanTitle(s.title),
           date: typeof s.date === 'string' && isIsoDate(s.date) ? s.date : deps.today(),
           items: parseItems(s.items, songIds),
-          cursor: parseCursor(s.cursor)
+          cursor: parseCursor(s.cursor),
+          timers: parseTimers(s.timers)
         });
       }
     }
@@ -184,7 +237,8 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
     services.push({
       ...newService(deps.newId(), title, deps.today()),
       items: parseItems(raw.setlist, songIds),
-      cursor: parseCursor(raw.cursor)
+      cursor: parseCursor(raw.cursor),
+      timers: EMPTY_TIMERS
     });
   }
 
@@ -209,7 +263,9 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
       remoteToken: remoteToken || deps.newToken(),
       remotePort,
       welcome: parseWelcome(st.welcome),
-      defaultBackground: parseBackground(st.defaultBackground) ?? DEFAULT_BACKGROUND
+      defaultBackground: parseBackground(st.defaultBackground) ?? DEFAULT_BACKGROUND,
+      messages: parseMessages(st.messages) ?? DEFAULT_MESSAGES,
+      media: parseMedia(st.media)
     }
   };
 }
@@ -245,3 +301,4 @@ export class FilePersistence implements Persistence {
     renameSync(tmp, this.path);
   }
 }
+

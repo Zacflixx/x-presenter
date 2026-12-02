@@ -1,4 +1,4 @@
-import { deckOf } from '../core/decks';
+import { deckOf, moveInOrder, slideCount } from '../core/decks';
 import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
 import { applyPresenterCommand, initialPresenter, reconcile } from '../core/presenter';
@@ -13,13 +13,28 @@ import {
   todayIso
 } from '../core/services';
 import type { ServiceRecord } from '../core/services';
-import { addDraft, addSong, moveItem, removeItem, removeSong, setCue, updateItem } from '../core/setlist';
+import { addDraft, addSong, moveItem, moveTo, removeItem, removeSong, setCue, setOrder, updateItem } from '../core/setlist';
 import { DEFAULT_BACKGROUND } from '../core/style';
+import {
+  anyRunning,
+  clockUntouched,
+  countdownRemainingMs,
+  pauseClock,
+  pauseCountdown,
+  resetClock,
+  resetCountdown,
+  setPlanned,
+  settle,
+  startClock,
+  startCountdown
+} from '../core/timers';
 import type {
   AppSettings,
   Background,
+  MediaRef,
   OperatorView,
   ServiceSummary,
+  ServiceTimers,
   SetlistItem,
   SlideView,
   Song,
@@ -28,7 +43,7 @@ import type {
 } from '../core/types';
 import { buildOperatorView, buildProjectorView, buildStageView } from '../core/view';
 import type { ViewExtras } from '../core/view';
-import { DEFAULT_REMOTE_PORT } from './persistence';
+import { DEFAULT_MESSAGES, DEFAULT_REMOTE_PORT } from './persistence';
 import type { Persistence, StoredData, StoredScreen, StoredSettings, StoredSong } from './persistence';
 
 // Public domain (John Newton, 1779). Shown on first run so the app is not empty.
@@ -58,6 +73,10 @@ export interface ModelDeps {
 }
 
 export interface ModelSnapshot {
+  readonly timers: ServiceTimers;
+  readonly activeMessageId: string | null;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
   readonly serviceTitle: string;
   readonly currentServiceId: string;
   readonly services: readonly ServiceSummary[];
@@ -72,7 +91,36 @@ interface SongRecord {
   readonly background?: Background;
 }
 
+/** What undo and redo restore: the songs, and the items of the service that was open. */
+interface HistoryEntry {
+  readonly records: ReadonlyMap<string, SongRecord>;
+  readonly serviceId: string;
+  readonly items: readonly SetlistItem[];
+}
+
 const MEDIA_NAME = /^[a-z0-9-]+\.(png|jpg)$/;
+const HISTORY_LIMIT = 100;
+
+/** Actions that undo and redo cover: edits to songs and to the setlist. */
+function isUndoable(action: AppAction): boolean {
+  switch (action.type) {
+    case 'song/save':
+    case 'song/delete':
+    case 'setlist/add':
+    case 'setlist/remove':
+    case 'setlist/move':
+    case 'setlist/clear':
+    case 'setlist/cue':
+    case 'setlist/reorder':
+    case 'item/add':
+    case 'item/update':
+    case 'item/slideMove':
+    case 'item/slideReset':
+      return true;
+    default:
+      return false;
+  }
+}
 
 /**
  * The single source of truth for songs, services and what is on screen.
@@ -80,13 +128,16 @@ const MEDIA_NAME = /^[a-z0-9-]+\.(png|jpg)$/;
  */
 export class AppModel {
   private readonly songs = new Map<string, Song>();
-  private readonly records = new Map<string, SongRecord>();
+  private records = new Map<string, SongRecord>();
   private services: ServiceRecord[] = [];
   private currentId = '';
   private presenter: PresenterState = initialPresenter();
   private settings: StoredSettings;
+  private activeMessageId: string | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private decks = new WeakMap<SetlistItem, Song | null>();
+  private undoStack: HistoryEntry[] = [];
+  private redoStack: HistoryEntry[] = [];
 
   /** The slides for a setlist item (a song from the library, or a notice, reading and so on). */
   readonly lookup = (item: SetlistItem): Song | undefined => {
@@ -116,7 +167,9 @@ export class AppModel {
         remoteToken: deps.newToken(),
         remotePort: DEFAULT_REMOTE_PORT,
         welcome: { text: 'Welcome', image: null },
-        defaultBackground: DEFAULT_BACKGROUND
+        defaultBackground: DEFAULT_BACKGROUND,
+        messages: DEFAULT_MESSAGES,
+        media: []
       };
       const sample = this.putSong(deps.newId(), 'Amazing Grace', SAMPLE_SOURCE);
       const service = newService(deps.newId(), 'Sunday Service', this.today());
@@ -140,6 +193,10 @@ export class AppModel {
     return todayIso(this.deps.now());
   }
 
+  private nowMs(): number {
+    return this.deps.now().getTime();
+  }
+
   private current(): ServiceRecord {
     const found = this.services.find((s) => s.id === this.currentId) ?? this.services[0];
     if (!found) throw new Error('No service');
@@ -150,12 +207,35 @@ export class AppModel {
     return this.current().items;
   }
 
+  /** Seconds left on every countdown in the current service. */
+  private countdownSeconds(): Record<string, number> {
+    const now = this.nowMs();
+    const timers = this.current().timers;
+    const out: Record<string, number> = {};
+    for (const item of this.items()) {
+      if (item.kind !== 'countdown') continue;
+      out[item.id] = Math.ceil(countdownRemainingMs(timers.countdowns[item.id], item.minutes * 60000, now) / 1000);
+    }
+    return out;
+  }
+
   private extras(): ViewExtras {
-    return { welcome: this.settings.welcome, defaultBackground: this.settings.defaultBackground };
+    const message = this.settings.messages.find((m) => m.id === this.activeMessageId);
+    return {
+      welcome: this.settings.welcome,
+      defaultBackground: this.settings.defaultBackground,
+      timers: this.countdownSeconds(),
+      message: message?.text ?? null
+    };
   }
 
   appSettings(): AppSettings {
-    return { welcome: this.settings.welcome, defaultBackground: this.settings.defaultBackground };
+    return {
+      welcome: this.settings.welcome,
+      defaultBackground: this.settings.defaultBackground,
+      messages: this.settings.messages,
+      media: this.settings.media
+    };
   }
 
   snapshot(): ModelSnapshot {
@@ -163,6 +243,10 @@ export class AppModel {
       .map((s) => ({ id: s.id, title: s.title, author: s.author, sectionCount: s.sections.length }))
       .sort((a, b) => a.title.localeCompare(b.title, 'en-GB', { sensitivity: 'base' }));
     return {
+      timers: this.current().timers,
+      activeMessageId: this.activeMessageId,
+      canUndo: this.undoStack.length > 0,
+      canRedo: this.redoStack.length > 0,
       serviceTitle: this.current().title,
       currentServiceId: this.currentId,
       services: summarise(this.services),
@@ -181,7 +265,7 @@ export class AppModel {
   }
 
   stageView(): StageView {
-    return buildStageView(this.operatorView());
+    return buildStageView(this.operatorView(), this.current().timers.clock);
   }
 
   getEditable(id: string): EditableSong | null {
@@ -197,6 +281,24 @@ export class AppModel {
     return this.settings;
   }
 
+  /**
+   * Called every second by the app. Stops countdowns that have run out.
+   * Returns true when the screens need a fresh picture (a countdown is running or just finished).
+   */
+  tick(): boolean {
+    const now = this.nowMs();
+    const timers = this.current().timers;
+    const settled = settle(timers, now);
+    if (settled !== timers) {
+      this.patchService(this.currentId, { timers: settled }, false);
+      this.saveNow();
+      return true;
+    }
+    return this.items().some(
+      (i) => i.kind === 'countdown' && (timers.countdowns[i.id]?.endsAt ?? null) !== null
+    );
+  }
+
   // ---- changing ----
 
   setScreenSetting(name: 'projector' | 'stage', screen: StoredScreen | null): void {
@@ -204,8 +306,21 @@ export class AppModel {
     this.saveNow();
   }
 
+  /** Adds a picture to the media library (called after a picture is imported). */
+  addMedia(ref: MediaRef): void {
+    if (this.settings.media.some((m) => m.file === ref.file)) return;
+    const media = [...this.settings.media, { file: ref.file, name: ref.name.slice(0, 60) || 'Picture', maxLuminance: ref.maxLuminance }];
+    this.settings = { ...this.settings, media };
+    this.saveNow();
+    this.onChange();
+  }
+
   /** Applies an action. Returns a short message if it could not be done, otherwise null. */
   dispatch(action: AppAction): string | null {
+    if (action.type === 'history/undo') return this.undo();
+    if (action.type === 'history/redo') return this.redo();
+
+    const before = isUndoable(action) ? this.captureHistory() : null;
     let problem: string | null = null;
     switch (action.type) {
       case 'next':
@@ -216,6 +331,7 @@ export class AppModel {
       case 'live':
       case 'jump':
         this.presenter = applyPresenterCommand(this.presenter, action, this.items(), this.lookup);
+        this.maybeStartClock();
         this.saveSoon();
         break;
       case 'song/save':
@@ -223,7 +339,7 @@ export class AppModel {
         break;
       case 'song/delete':
         this.songs.delete(action.id);
-        this.records.delete(action.id);
+        this.records = new Map([...this.records].filter(([id]) => id !== action.id));
         this.services = this.services.map((s) => ({ ...s, items: removeSong(s.items, action.id) }));
         this.afterItemsChange();
         break;
@@ -237,6 +353,9 @@ export class AppModel {
         break;
       case 'setlist/move':
         this.setItems(moveItem(this.items(), action.itemId, action.delta));
+        break;
+      case 'setlist/reorder':
+        this.setItems(moveTo(this.items(), action.itemId, action.toIndex));
         break;
       case 'setlist/clear':
         this.setItems([]);
@@ -254,6 +373,13 @@ export class AppModel {
       }
       case 'item/update':
         this.setItems(updateItem(this.items(), action.itemId, action.draft, this.cleanBackground(action.background)));
+        break;
+      case 'item/slideMove': {
+        problem = this.moveSlide(action.itemId, action.from, action.to);
+        break;
+      }
+      case 'item/slideReset':
+        this.setItems(setOrder(this.items(), action.itemId, null));
         break;
       case 'service/title':
         this.replaceCurrent({ title: cleanTitle(action.title) });
@@ -278,6 +404,29 @@ export class AppModel {
       case 'service/delete':
         problem = this.deleteService(action.id);
         break;
+      case 'timer/clock':
+        this.clockOp(action.op, action.minutes);
+        break;
+      case 'timer/countdown':
+        problem = this.countdownOp(action.itemId, action.op);
+        break;
+      case 'message/show':
+        this.activeMessageId = action.id !== null && this.settings.messages.some((m) => m.id === action.id) ? action.id : null;
+        break;
+      case 'settings/messages': {
+        const messages = action.messages
+          .map((m) => ({ id: m.id || this.deps.newId(), text: m.text.trim().slice(0, 120) }))
+          .filter((m) => m.text !== '')
+          .slice(0, 20);
+        this.settings = { ...this.settings, messages };
+        if (!messages.some((m) => m.id === this.activeMessageId)) this.activeMessageId = null;
+        this.saveNow();
+        break;
+      }
+      case 'media/remove':
+        this.settings = { ...this.settings, media: this.settings.media.filter((m) => m.file !== action.file) };
+        this.saveNow();
+        break;
       case 'settings/welcome':
         this.settings = {
           ...this.settings,
@@ -297,22 +446,87 @@ export class AppModel {
         this.saveNow();
         break;
     }
+    if (before && this.changedSince(before)) this.pushUndo(before);
     this.onChange();
     return problem;
   }
 
-  /** Adds a song from a file. A title in the text wins; otherwise the file name is used. */
+  /** Adds a song from a file. A title in the text wins; otherwise `fallbackTitle` is used. */
   importSource(source: string, fallbackTitle: string): string | null {
     const parsed = parseSong(source);
     const title = parsed.title === UNTITLED ? fallbackTitle : parsed.title;
+    const before = this.captureHistory();
     const problem = this.saveSong(null, title, source, null);
-    if (problem === null) this.onChange();
+    if (problem === null) {
+      if (this.changedSince(before)) this.pushUndo(before);
+      this.onChange();
+    }
     return problem;
   }
 
   /** Writes everything now, and cancels any pending delayed write. */
   flush(): void {
     this.saveNow();
+  }
+
+  // ---- undo and redo ----
+
+  private captureHistory(): HistoryEntry {
+    return { records: new Map(this.records), serviceId: this.currentId, items: this.items() };
+  }
+
+  private changedSince(before: HistoryEntry): boolean {
+    if (before.serviceId !== this.currentId || before.items !== this.items()) return true;
+    if (before.records.size !== this.records.size) return true;
+    for (const [id, record] of this.records) if (before.records.get(id) !== record) return true;
+    return false;
+  }
+
+  private pushUndo(entry: HistoryEntry): void {
+    this.undoStack.push(entry);
+    if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+    this.redoStack = [];
+  }
+
+  private restore(entry: HistoryEntry): void {
+    this.songs.clear();
+    this.records = new Map();
+    for (const [id, r] of entry.records) this.putSong(id, r.title, r.source, r.background);
+    if (entry.serviceId === this.currentId) this.replaceCurrent({ items: [...entry.items] });
+    this.afterItemsChange();
+  }
+
+  private undo(): string | null {
+    const entry = this.undoStack.pop();
+    if (!entry) return 'Nothing to undo.';
+    if (entry.serviceId !== this.currentId) {
+      this.undoStack = [];
+      this.redoStack = [];
+      return 'That change belongs to a different service, so it cannot be undone from here.';
+    }
+    this.redoStack.push(this.captureHistory());
+    this.restore(entry);
+    this.onChange();
+    return null;
+  }
+
+  private redo(): string | null {
+    const entry = this.redoStack.pop();
+    if (!entry) return 'Nothing to redo.';
+    if (entry.serviceId !== this.currentId) {
+      this.undoStack = [];
+      this.redoStack = [];
+      return 'That change belongs to a different service, so it cannot be redone from here.';
+    }
+    this.undoStack.push(this.captureHistory());
+    this.restore(entry);
+    this.onChange();
+    return null;
+  }
+
+  private clearHistory(): void {
+    this.undoStack = [];
+    this.redoStack = [];
   }
 
   // ---- internals ----
@@ -351,11 +565,71 @@ export class AppModel {
     return null;
   }
 
-  private replaceCurrent(patch: Partial<Pick<ServiceRecord, 'title' | 'items' | 'date'>>): void {
+  private moveSlide(itemId: string, from: number, to: number): string | null {
+    const item = this.items().find((i) => i.id === itemId);
+    if (!item || item.kind !== 'song') return 'Only song slides can be reordered.';
+    const song = this.songs.get(item.songId);
+    if (!song) return 'That song could not be found.';
+    const total = slideCount(song);
+    const order = moveInOrder(item.order, total, from, to);
+    if (order) {
+      // Putting every slide back in its own place means there is no custom order any more.
+      const original = order.length === total && order.every((value, index) => value === index);
+      this.setItems(setOrder(this.items(), itemId, original ? null : order));
+    }
+    return null;
+  }
+
+  // ---- timers ----
+
+  private patchTimers(fn: (t: ServiceTimers) => ServiceTimers): void {
+    this.patchService(this.currentId, { timers: fn(this.current().timers) }, false);
+    this.saveNow();
+  }
+
+  private clockOp(op: 'start' | 'pause' | 'reset' | 'planned', minutes: number | undefined): void {
+    const now = this.nowMs();
+    this.patchTimers((t) => ({
+      ...t,
+      clock:
+        op === 'start'
+          ? startClock(t.clock, now)
+          : op === 'pause'
+            ? pauseClock(t.clock, now)
+            : op === 'reset'
+              ? resetClock(t.clock)
+              : setPlanned(t.clock, minutes ?? t.clock.plannedMin)
+    }));
+  }
+
+  private countdownOp(itemId: string, op: 'start' | 'pause' | 'reset'): string | null {
+    const item = this.items().find((i) => i.id === itemId);
+    if (!item || item.kind !== 'countdown') return 'That countdown could not be found.';
+    const totalMs = item.minutes * 60000;
+    const now = this.nowMs();
+    this.patchTimers((t) => {
+      const state = t.countdowns[itemId];
+      const next = op === 'start' ? startCountdown(state, totalMs, now) : op === 'pause' ? pauseCountdown(state, totalMs, now) : resetCountdown(totalMs);
+      return { ...t, countdowns: { ...t.countdowns, [itemId]: next } };
+    });
+    return null;
+  }
+
+  /** The service clock starts by itself the first time a slide goes live. */
+  private maybeStartClock(): void {
+    if (this.presenter.mode === 'live' && clockUntouched(this.current().timers.clock)) {
+      const now = this.nowMs();
+      this.patchService(this.currentId, { timers: { ...this.current().timers, clock: startClock(this.current().timers.clock, now) } }, false);
+    }
+  }
+
+  // ---- services ----
+
+  private replaceCurrent(patch: Partial<Pick<ServiceRecord, 'title' | 'items' | 'date' | 'timers'>>): void {
     this.patchService(this.currentId, patch, false);
   }
 
-  private patchService(id: string, patch: Partial<Pick<ServiceRecord, 'title' | 'items' | 'date'>>, save = true): void {
+  private patchService(id: string, patch: Partial<Pick<ServiceRecord, 'title' | 'items' | 'date' | 'timers'>>, save = true): void {
     this.services = this.services.map((s) => (s.id === id ? { ...s, ...patch } : s));
     if (save) this.saveNow();
   }
@@ -382,6 +656,8 @@ export class AppModel {
     if (!this.services.some((s) => s.id === id)) return false;
     this.stashCursor();
     this.currentId = id;
+    this.activeMessageId = null;
+    this.clearHistory();
     this.decks = new WeakMap();
     this.presenter = reconcile({ cursor: this.current().cursor, mode: 'logo' }, this.items(), this.lookup);
     this.saveNow();
@@ -391,8 +667,7 @@ export class AppModel {
   private duplicate(id: string): string | null {
     const source = this.services.find((s) => s.id === id);
     if (!source) return 'That service could not be found.';
-    const base = id === this.currentId ? { ...source, cursor: this.presenter.cursor } : source;
-    const copy = duplicateService(base, this.deps.newId(), source.date, this.deps.newId);
+    const copy = duplicateService(source, this.deps.newId(), source.date, this.deps.newId);
     this.services = [...this.services, { ...copy, cursor: START_CURSOR }];
     this.saveNow();
     return null;
@@ -406,6 +681,7 @@ export class AppModel {
     if (wasCurrent) {
       const next = summarise(this.services)[0];
       this.currentId = next?.id ?? this.services[0]?.id ?? '';
+      this.clearHistory();
       this.decks = new WeakMap();
       this.presenter = reconcile({ cursor: this.current().cursor, mode: 'logo' }, this.items(), this.lookup);
     }
@@ -444,3 +720,5 @@ export class AppModel {
     this.saveTimer = setTimeout(() => this.saveNow(), 1000);
   }
 }
+
+export { anyRunning };

@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
+﻿import { randomUUID } from 'node:crypto';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { nativeImage } from 'electron';
 import { luminanceOfRgb } from '../core/style';
 import type { MediaRef } from '../core/types';
@@ -43,7 +43,7 @@ export function importImage(sourcePath: string, mediaDir: string): MediaRef {
   mkdirSync(mediaDir, { recursive: true });
   writeFileSync(join(mediaDir, file), keepPng ? image.toPNG() : image.toJPEG(88));
 
-  return { file, maxLuminance: brightestArea(image) };
+  return { file, name: basename(sourcePath, extname(sourcePath)).slice(0, 60) || 'Picture', maxLuminance: brightestArea(image) };
 }
 
 /** Luminance (0 to 1) of the brightest cell when the picture is reduced to 16 x 16. */
@@ -60,3 +60,4 @@ function brightestArea(image: Electron.NativeImage): number {
   }
   return max;
 }
+
