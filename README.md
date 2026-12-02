@@ -10,6 +10,10 @@ A free-to-start church lyric and slide projector for Windows. Work in progress.
 
 `npm run check` runs lint, typecheck and tests.
 
+## Make the installer
+
+Run `npm run dist`. The installer is `release\X-Presenter-Setup-0.0.1.exe`. It installs for the current user only (no admin rights). It is unsigned, so Windows SmartScreen will warn: choose More info, then Run anyway.
+
 ## Using it
 
 1. Add a song: search at the top left, or open Song library to paste, import or edit songs.

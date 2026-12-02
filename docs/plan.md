@@ -2,7 +2,7 @@
 
 Standalone Windows desktop app for church lyric and slide projection. Not part of Xalt; a bridge to pull a Xalt setlist comes later.
 
-Stack: Electron + React + TypeScript (strict, no `any`) + Vite. Vitest for tests. ESLint for lint. The phone remote uses Node's built-in `http` module. One extra runtime library: `qrcode-generator` (zero dependencies, MIT) for the phone QR code.
+Stack: Electron + React + TypeScript (strict, no `any`) + Vite. Vitest for tests. ESLint for lint. The phone remote uses Node's built-in `http` module. Extra build-time libraries: `qrcode-generator` (zero dependencies, MIT, bundled into the app) for the phone QR code, and `electron-builder` for the installer.
 
 ## Layout
 
@@ -36,7 +36,7 @@ Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, test
 1. Pure logic with tests. Done.
 2. Operator and projector windows, restyled to the mockup. Built; not yet tried on a real second screen.
 3. Phone remote with QR code. Built and checked against the running app; not yet tried on a real phone.
-4. Packaging (installer) and an editable welcome slide. Planned.
+4. Packaging: Windows installer built with electron-builder (done, unsigned). Editable welcome slide still planned.
 Later: Xalt bridge, backgrounds, announcements, timers, public-domain scripture, importers, stage monitor window for the band.
 
 ## Status
@@ -59,8 +59,11 @@ Built
 - Saving: library, setlist, cue notes, position and projector screen, atomic with backup
 - Sample public-domain song on first run (Amazing Grace)
 
+Built (packaging)
+- `npm run dist` makes an NSIS installer at `release/X-Presenter-Setup-0.0.1.exe` (about 83 MB). Per-user install, no admin rights, you can choose the folder. Unsigned, so Windows SmartScreen will warn ("More info", then "Run anyway"). Uses the default Electron icon until we have a logo.
+
 Planned
-- Installer (needs a packaging tool, ask first)
+- App icon, and code signing when it is worth paying for
 - Editable welcome slide text and logo image
 - Non-song service items (welcome slide, reading, notices, closing blessing) as in the mockup
 - Drag to reorder the setlist
