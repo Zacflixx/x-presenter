@@ -844,3 +844,52 @@ describe('persistence', () => {
     }
   });
 });
+
+describe('AppModel: Xalt bridge', () => {
+  const link = 'https://xaltteams.com/presenter/abcdefghijklmnopqrstuvwxyz012345.json';
+  const entries = [
+    { kind: 'item' as const, title: 'Welcome', notes: 'Pastor leads', durationMinutes: null, song: null },
+    { kind: 'song' as const, title: 'Invented Hymn', notes: 'Hold the end', durationMinutes: 4, song: { title: 'Invented Hymn', writer: null, key: 'G' as const, ccli: null, chart: '[G]First line here\n[C]Second line here' } },
+    { kind: 'song' as const, title: 'Amazing Grace', notes: null, durationMinutes: null, song: { title: 'amazing grace', writer: null, key: null, ccli: null, chart: 'Different words that must not replace the library song' } }
+  ];
+  const service = { id: 'x1', title: 'Invented Sunday', date: '2026-12-13', teamName: 'Team', entries };
+
+  it('saves the link, hides its secret, and refuses bad links', () => {
+    const { model } = makeModel();
+    expect(model.dispatch({ type: 'xalt/link', link: 'http://evil.test/presenter/abcdefghijklmnopqrstuvwxyz' })).toMatch(/https/);
+    expect(model.dispatch({ type: 'xalt/link', link })).toBeNull();
+    expect(model.xaltLink()).toBe(link);
+    expect(model.appSettings().xaltLink).not.toContain('efghijkl');
+    model.dispatch({ type: 'xalt/link', link: null });
+    expect(model.xaltLink()).toBeNull();
+  });
+
+  it('builds a service, keeps existing songs, and does not duplicate on a second fetch', () => {
+    const { model } = makeModel();
+    expect(model.dispatch({ type: 'xalt/import', service })).toBeNull();
+    const snap = model.snapshot();
+    expect(snap.serviceTitle).toBe('Invented Sunday');
+    expect(model.operatorView().outline).toHaveLength(3);
+    const titles = snap.songs.map((s) => s.title);
+    expect(titles.filter((t) => t.toLowerCase() === 'amazing grace')).toHaveLength(1);
+    expect(titles).toContain('Invented Hymn');
+    const count = snap.services.length;
+    expect(model.dispatch({ type: 'xalt/import', service })).toBeNull();
+    expect(model.snapshot().services).toHaveLength(count);
+    expect(model.operatorView().outline).toHaveLength(3);
+  });
+
+  it('refuses a service with nothing in it, and junk', () => {
+    const { model } = makeModel();
+    expect(model.dispatch({ type: 'xalt/import', service: { ...service, entries: [] } })).toMatch(/no songs/);
+    expect(model.dispatch({ type: 'xalt/import', service: { ...service, date: 'soon' } })).toMatch(/could not be read/);
+  });
+
+  it('survives a restart with the link kept', () => {
+    const store = new MemoryPersistence();
+    const first = makeModel(store).model;
+    first.dispatch({ type: 'xalt/link', link });
+    first.flush();
+    expect(makeModel(store).model.xaltLink()).toBe(link);
+  });
+});

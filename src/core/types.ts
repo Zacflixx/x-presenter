@@ -455,6 +455,8 @@ export interface AppSettings {
   readonly props: readonly Prop[];
   /** Where audio and shared sound come out. Null is the computer's default. */
   readonly audioDevice: AudioDevice | null;
+  /** The Xalt link with its secret part hidden, or null when no link is saved. The real link never leaves the main process. */
+  readonly xaltLink: string | null;
 }
 
 export interface AppSnapshot {

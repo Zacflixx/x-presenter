@@ -47,6 +47,7 @@ Windows may ask to allow network access the first time. Allow it on private netw
 - **Share a screen or window:** the Share tab in the bin shows what is on this computer's screens and windows. Pick one (for example a Chrome window playing a hymn video), leave Computer sound ticked if you want the sound, and press Start sharing. Press S to hide or show it. Blank, Logo and Clear always cover it. A Chrome tab shares as the whole Chrome window, so drag the tab out into its own window first. Copy-protected video such as Netflix shows black. Check that you have the right to show any video in a service.
 - **Background music:** the Audio tab in the bin imports MP3, WAV, OGG, M4A and FLAC tracks and plays them on this computer with a fade in and out, Repeat, Volume and a choice of output (speakers, headphones, HDMI). F5 fades the music out. The same output is used for shared screen sound. Make sure you have the right to play any music in a service.
 - **Props:** the Props tab holds name bars (a speaker's name and a second line) and logos. Click one to show it over the slides and again to hide it (F4 hides it). Blank hides it along with everything else.
+- **Xalt setlist:** File, Xalt setlist. Paste the private link made in Xalt and fetch. Open in X-Presenter builds a service from your Xalt setlist, with cue notes. Needs the Xalt side to be ready; see `docs/xalt-bridge.md`.
 - **Undo and redo:** Ctrl+Z and Ctrl+Y undo song and setlist edits.
 - **Importing songs:** File, Import songs accepts plain text, ChordPro, OpenLP (.xml) and FreeShow (.show) files.
 

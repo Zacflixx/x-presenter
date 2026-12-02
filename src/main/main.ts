@@ -4,7 +4,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { networkInterfaces } from 'node:os';
 import { basename, extname, join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, protocol, screen, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, screen, session } from 'electron';
+import { fetchXaltFeed } from './xaltFeed';
+import type { FeedResult } from '../core/xalt';
 import type { Display } from 'electron';
 import { CHANNELS } from '../core/ipc';
 import type { AppAction, MenuCommand, OutputName } from '../core/ipc';
@@ -332,7 +334,12 @@ function registerIpc(): void {
     }
   });
   ipcMain.handle(CHANNELS.getShareStatus, () => model.shareStatus());
-  ipcMain.handle(CHANNELS.bibleLookup, (_e, reference: unknown) =>
+  ipcMain.handle(CHANNELS.fetchXalt, (): Promise<FeedResult> | FeedResult => {
+    const link = model.xaltLink();
+    if (link === null) return { ok: false, message: 'Paste the link from Xalt first.' };
+    return fetchXaltFeed(link, (url, init) => net.fetch(url, init));
+  });
+  ipcMain.handle(CHANNELS.bibleLookup,(_e, reference: unknown) =>
     typeof reference === 'string' && reference.length <= 100 ? findPassage(reference) : { ok: false, error: 'Type a reference, for example John 3:16.' }
   );
   ipcMain.on(CHANNELS.dispatch, (_e, action: AppAction) => {

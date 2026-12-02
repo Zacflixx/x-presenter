@@ -3,6 +3,8 @@ import { isMediaName, isPictureName, isVideoName } from '../core/media';
 import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
+import { checkLink, maskLink, parseFeed, planService, songKey, XALT_FEED_VERSION } from '../core/xalt';
+import type { XaltService } from '../core/xalt';
 import { applyPresenterCommand, initialPresenter, reconcile } from '../core/presenter';
 import type { PresenterState } from '../core/presenter';
 import {
@@ -191,7 +193,8 @@ export class AppModel {
         media: [],
         showChords: false,
         props: SAMPLE_PROPS,
-        audioDevice: null
+        audioDevice: null,
+        xaltLink: null
       };
       const sample = this.putSong(deps.newId(), 'Amazing Grace', SAMPLE_SOURCE);
       const service = newService(deps.newId(), 'Sunday Service', this.today());
@@ -262,8 +265,14 @@ export class AppModel {
       media: this.settings.media,
       showChords: this.settings.showChords,
       props: this.settings.props,
-      audioDevice: this.settings.audioDevice
+      audioDevice: this.settings.audioDevice,
+      xaltLink: this.settings.xaltLink === null ? null : maskLink(this.settings.xaltLink)
     };
+  }
+
+  /** The saved Xalt link, for the main process only. */
+  xaltLink(): string | null {
+    return this.settings.xaltLink;
   }
 
   snapshot(): ModelSnapshot {
@@ -558,6 +567,23 @@ export class AppModel {
         this.saveNow();
         break;
       }
+      case 'xalt/link': {
+        if (action.link === null || action.link.trim() === '') {
+          this.settings = { ...this.settings, xaltLink: null };
+        } else {
+          const checked = checkLink(action.link);
+          if (!checked.ok) {
+            problem = checked.message;
+            break;
+          }
+          this.settings = { ...this.settings, xaltLink: checked.url };
+        }
+        this.saveNow();
+        break;
+      }
+      case 'xalt/import':
+        problem = this.importXalt(action.service);
+        break;
       case 'prop/save': {
         const id = action.prop.id !== '' && this.settings.props.some((p) => p.id === action.prop.id) ? action.prop.id : this.deps.newId();
         const clean = cleanProp(action.prop, id, isPictureName);
@@ -735,6 +761,40 @@ export class AppModel {
     const songId = id !== null && this.songs.has(id) ? id : this.deps.newId();
     this.putSong(songId, title, source, this.cleanBackground(background) ?? undefined, this.records.get(songId)?.maxLines);
     this.afterItemsChange();
+    return null;
+  }
+
+  /**
+   * Builds (or rebuilds) the service a Xalt setlist describes. A service with the same name and date is
+   * reused, so fetching again does not make copies. Songs already in the library are kept as they are.
+   */
+  private importXalt(raw: XaltService): string | null {
+    const checked = parseFeed({ version: XALT_FEED_VERSION, services: [raw] });
+    const service = checked.ok ? checked.feed.services[0] : undefined;
+    if (!service) return 'That service from Xalt could not be read.';
+    const plan = planService(service);
+    if (plan.items.length === 0) return 'That service has no songs or items yet.';
+    const existing = this.services.find((s) => s.title === cleanTitle(plan.title) && s.date === plan.date);
+    this.openService((existing ?? this.addService(cleanTitle(plan.title), plan.date)).id);
+    let items: SetlistItem[] = [];
+    for (const planned of plan.items) {
+      const id = this.deps.newId();
+      if (planned.type === 'song') {
+        const wanted = songKey(planned.title);
+        let songId = [...this.songs.values()].find((s) => songKey(s.title) === wanted)?.id;
+        if (songId === undefined) {
+          if (parseSong(planned.source, { title: planned.title }).sections.length === 0) continue;
+          songId = this.deps.newId();
+          this.putSong(songId, planned.title, planned.source);
+        }
+        items = addSong(items, songId, id);
+      } else {
+        items = addDraft(items, planned.draft, id);
+      }
+      if (planned.cue !== '') items = setCue(items, id, planned.cue);
+    }
+    if (items.length === 0) return 'None of the songs in that service had words to show.';
+    this.setItems(items);
     return null;
   }
 

@@ -29,6 +29,8 @@ export interface StoredScreen {
 /** Kept under its old name too, since the projector was the first screen. */
 export type StoredProjector = StoredScreen;
 
+import { checkLink } from '../core/xalt';
+
 export interface StoredSettings {
   readonly projector: StoredScreen | null;
   readonly stage: StoredScreen | null;
@@ -41,6 +43,8 @@ export interface StoredSettings {
   readonly showChords: boolean;
   readonly props: readonly Prop[];
   readonly audioDevice: AudioDevice | null;
+  /** The private Xalt setlist link. Kept only in the main process. */
+  readonly xaltLink: string | null;
 }
 
 export interface StoredData {
@@ -314,7 +318,8 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
       media: parseMedia(st.media),
       showChords: st.showChords === true,
       props: parseProps(st.props) ?? SAMPLE_PROPS,
-      audioDevice: parseAudioDevice(st.audioDevice)
+      audioDevice: parseAudioDevice(st.audioDevice),
+      xaltLink: typeof st.xaltLink === 'string' && checkLink(st.xaltLink).ok ? st.xaltLink : null
     }
   };
 }

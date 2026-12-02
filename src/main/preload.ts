@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from '../core/ipc';
 import type { AppAction, AudioProgress, EditableSong, MenuCommand, OutputName, XPApi } from '../core/ipc';
 import type { PassageResult } from '../core/bible';
+import type { FeedResult } from '../core/xalt';
 import type { AppSnapshot, AudioDevice, AudioStatus, MediaRef, SetlistItem, ShareSource, ShareStatus, SlideView, StageView } from '../core/types';
 
 function subscribe<T>(channel: string, callback: (value: T) => void): () => void {
@@ -28,7 +29,8 @@ const api: XPApi = {
   getStageView: () => ipcRenderer.invoke(CHANNELS.getStageView) as Promise<StageView>,
   onStageView: (callback) => subscribe<StageView>(CHANNELS.stageView, callback),
   onMenu: (callback) => subscribe<MenuCommand>(CHANNELS.menu, callback),
-  lookupBible: (reference) => ipcRenderer.invoke(CHANNELS.bibleLookup, reference) as Promise<PassageResult>,
+  fetchXalt: () => ipcRenderer.invoke(CHANNELS.fetchXalt) as Promise<FeedResult>,
+  lookupBible:(reference) => ipcRenderer.invoke(CHANNELS.bibleLookup, reference) as Promise<PassageResult>,
   listShareSources: () => ipcRenderer.invoke(CHANNELS.shareSources) as Promise<ShareSource[]>,
   getShareStatus: () => ipcRenderer.invoke(CHANNELS.getShareStatus) as Promise<ShareStatus>,
   onShareStatus: (callback) => subscribe<ShareStatus>(CHANNELS.shareStatus, callback),

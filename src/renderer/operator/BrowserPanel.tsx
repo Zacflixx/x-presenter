@@ -17,6 +17,7 @@ interface BrowserPanelProps {
   readonly onOpenServices: () => void;
   readonly onShowBackgrounds: () => void;
   readonly onOpenScripture: () => void;
+  readonly onOpenXalt: () => void;
 }
 
 const KIND_ICON: Record<ItemKind, IconName> = {
@@ -71,7 +72,8 @@ export function BrowserPanel({
   onOpenLibrary,
   onOpenServices,
   onShowBackgrounds,
-  onOpenScripture
+  onOpenScripture,
+  onOpenXalt
 }: BrowserPanelProps): React.JSX.Element {
   const { operator, songs, services, currentServiceId, serviceTitle } = snapshot;
   const [query, setQuery] = useState('');
@@ -155,6 +157,14 @@ export function BrowserPanel({
               <Icon name="book" size={14} />
               <span className="grow">Scripture</span>
               <span className="count">WEB</span>
+            </button>
+          </li>
+          <li role="none">
+            <button type="button" className="trow folder" onClick={onOpenXalt} title="Bring this week's setlist in from Xalt">
+              <Icon name="right" size={12} />
+              <Icon name="note" size={14} />
+              <span className="grow">Xalt setlist</span>
+              <span className="count">{snapshot.settings.xaltLink ? 'linked' : 'set up'}</span>
             </button>
           </li>
           <Folder label="Announcements" open={open.announcements === true} onToggle={() => toggle('announcements')}>

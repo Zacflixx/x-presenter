@@ -1,5 +1,6 @@
 import type { PassageResult } from './bible';
 import type { PresenterCommand } from './presenter';
+import type { FeedResult, XaltService } from './xalt';
 import type {
   AppSnapshot,
   AudioDevice,
@@ -38,6 +39,7 @@ export const CHANNELS = {
   shareSources: 'xp:share-sources',
   pickAudio: 'xp:pick-audio',
   audioDevices: 'xp:audio-devices',
+  fetchXalt: 'xp:fetch-xalt',
   audioStatus: 'xp:audio-status',
   getAudioStatus: 'xp:get-audio-status',
   audioProgress: 'xp:audio-progress',
@@ -63,7 +65,8 @@ export type MenuCommand =
   | 'add-welcome'
   | 'add-closing'
   | 'add-countdown'
-  | 'add-scripture';
+  | 'add-scripture'
+  | 'import-xalt';
 
 /** The two extra windows. */
 export type OutputName = 'projector' | 'stage';
@@ -97,6 +100,10 @@ export type AppAction =
       /** The item's own background, or null to use the song's or the default. */
       readonly background: Background | null;
     }
+  /** Save (or, with null, forget) the private link from Xalt. */
+  | { readonly type: 'xalt/link'; readonly link: string | null }
+  /** Build a service from a setlist fetched from Xalt. */
+  | { readonly type: 'xalt/import'; readonly service: XaltService }
   | { readonly type: 'service/title'; readonly title: string }
   | { readonly type: 'service/new'; readonly title: string; readonly date: string }
   | { readonly type: 'service/open'; readonly id: string }
@@ -170,6 +177,8 @@ export interface XPApi {
   onMenu(callback: (command: MenuCommand) => void): () => void;
   /** Looks up a Bible passage such as "Psalm 46:1-3" in the bundled World English Bible. */
   lookupBible(reference: string): Promise<PassageResult>;
+  /** Fetches the setlists from Xalt using the saved link. */
+  fetchXalt(): Promise<FeedResult>;
   /** Lists the screens and windows that can be shared. */
   listShareSources(): Promise<ShareSource[]>;
   getShareStatus(): Promise<ShareStatus>;
