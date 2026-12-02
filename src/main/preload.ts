@@ -3,7 +3,7 @@ import { CHANNELS } from '../core/ipc';
 import type { AppAction, AudioProgress, EditableSong, MenuCommand, OutputName, XPApi } from '../core/ipc';
 import type { PassageResult } from '../core/bible';
 import type { FeedResult } from '../core/xalt';
-import type { AppSnapshot, AudioDevice, AudioStatus, MediaRef, SetlistItem, ShareSource, ShareStatus, SlideView, StageView } from '../core/types';
+import type { AppSnapshot, AudioDevice, FollowStatus, AudioStatus, MediaRef, SetlistItem, ShareSource, ShareStatus, SlideView, StageView } from '../core/types';
 
 function subscribe<T>(channel: string, callback: (value: T) => void): () => void {
   const listener = (_event: Electron.IpcRendererEvent, value: T): void => callback(value);
@@ -36,6 +36,10 @@ const api: XPApi = {
   onShareStatus: (callback) => subscribe<ShareStatus>(CHANNELS.shareStatus, callback),
   pickAudio: () => ipcRenderer.invoke(CHANNELS.pickAudio) as Promise<MediaRef | null>,
   listAudioDevices: () => ipcRenderer.invoke(CHANNELS.audioDevices) as Promise<AudioDevice[]>,
+  getFollowStatus: () => ipcRenderer.invoke(CHANNELS.getFollowStatus) as Promise<FollowStatus>,
+  onFollowStatus: (callback) => subscribe<FollowStatus>(CHANNELS.followStatus, callback),
+  reportFollowHeard: (text, final) => ipcRenderer.send(CHANNELS.followHeard, text, final),
+  reportFollowState: (phase, message) => ipcRenderer.send(CHANNELS.followState, phase, message),
   getAudioStatus: () => ipcRenderer.invoke(CHANNELS.getAudioStatus) as Promise<AudioStatus>,
   onAudioStatus: (callback) => subscribe<AudioStatus>(CHANNELS.audioStatus, callback),
   reportAudioProgress: (positionMs, durationMs) => ipcRenderer.send(CHANNELS.audioProgress, positionMs, durationMs),

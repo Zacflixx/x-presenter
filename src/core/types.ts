@@ -121,6 +121,22 @@ export interface AudioStatus {
   readonly device: string | null;
 }
 
+/** Follow along: listening to the microphone and moving the slides to match the singing. */
+export type FollowPhase = 'off' | 'loading' | 'listening' | 'error';
+
+export interface FollowInfo {
+  readonly phase: FollowPhase;
+  /** What went wrong, when phase is error. */
+  readonly message: string | null;
+}
+
+/** What the hidden listening window needs. */
+export interface FollowStatus {
+  readonly on: boolean;
+  /** The words in this service's songs, so the speech engine only has to choose between those. */
+  readonly words: readonly string[];
+}
+
 export interface Welcome {
   readonly text: string;
   readonly image: string | null;
@@ -460,6 +476,7 @@ export interface AppSettings {
 }
 
 export interface AppSnapshot {
+  readonly follow: FollowInfo;
   readonly audio: AudioState | null;
   readonly activePropId: string | null;
   readonly share: ShareState | null;

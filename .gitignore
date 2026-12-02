@@ -4,3 +4,4 @@ out/
 *.log
 .env
 release/
+resources/vosk/model.tar.gz

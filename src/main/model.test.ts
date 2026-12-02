@@ -893,3 +893,69 @@ describe('AppModel: Xalt bridge', () => {
     expect(makeModel(store).model.xaltLink()).toBe(link);
   });
 });
+
+describe('AppModel: follow along', () => {
+  const lyrics = 'morning light on the quiet hill\nbirds are waking the world is still\n\ncarry me over the silver stream\nto the green fields of a waking dream';
+  function setup(): AppModel {
+    const { model } = makeModel();
+    model.dispatch({ type: 'service/new', title: 'Follow', date: '2026-12-06' });
+    model.dispatch({ type: 'song/save', id: null, title: 'Invented Dawn', source: lyrics, background: null });
+    const id = model.snapshot().songs.find((s) => s.title === 'Invented Dawn')?.id ?? '';
+    model.dispatch({ type: 'setlist/add', songId: id });
+    model.dispatch({ type: 'jump', itemIndex: 0, sectionIndex: 0, slideIndex: 0 });
+    return model;
+  }
+  const sung = 'morning light on the quiet hill birds are waking the world is still';
+  const slideNow = (m: AppModel): number => m.operatorView().current?.songSlideNumber ?? 0;
+
+  it('does nothing until it is switched on, and gives the engine the song words when it is', () => {
+    const model = setup();
+    expect(model.followStatus()).toEqual({ on: false, words: [] });
+    expect(model.hear(sung, true)).toBe(false);
+    expect(slideNow(model)).toBe(1);
+    model.dispatch({ type: 'follow/set', on: true });
+    expect(model.followStatus().on).toBe(true);
+    expect(model.followStatus().words).toContain('silver');
+    expect(model.snapshot().follow.phase).toBe('loading');
+  });
+
+  it('moves on when the words are sung', () => {
+    const model = setup();
+    model.dispatch({ type: 'follow/set', on: true });
+    expect(model.hear(sung, true)).toBe(true);
+    expect(slideNow(model)).toBe(2);
+  });
+
+  it('never reveals or moves slides that Blank, Logo or Clear is hiding', () => {
+    for (const hide of ['blank', 'logo', 'clear'] as const) {
+      const model = setup();
+      model.dispatch({ type: 'follow/set', on: true });
+      model.dispatch({ type: hide });
+      const before = JSON.stringify(model.operatorView().current);
+      expect(model.hear(sung, true), hide).toBe(false);
+      expect(JSON.stringify(model.operatorView().current), hide).toBe(before);
+    }
+  });
+
+  it('stops listening when switched off, and ignores bad input', () => {
+    const model = setup();
+    model.dispatch({ type: 'follow/set', on: true });
+    model.setFollowPhase('listening', null);
+    expect(model.hear('x'.repeat(5000), true)).toBe(false);
+    model.dispatch({ type: 'follow/set', on: false });
+    expect(model.snapshot().follow.phase).toBe('off');
+    model.setFollowPhase('listening', null);
+    expect(model.snapshot().follow.phase).toBe('off');
+    expect(model.hear(sung, true)).toBe(false);
+  });
+
+  it('reports a microphone problem and starts again from off', () => {
+    const model = setup();
+    model.dispatch({ type: 'follow/set', on: true });
+    model.setFollowPhase('error', 'No microphone could be used.');
+    expect(model.snapshot().follow).toEqual({ phase: 'error', message: 'No microphone could be used.' });
+    model.dispatch({ type: 'follow/set', on: false });
+    model.dispatch({ type: 'follow/set', on: true });
+    expect(model.snapshot().follow.phase).toBe('loading');
+  });
+});

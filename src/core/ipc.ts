@@ -5,6 +5,8 @@ import type {
   AppSnapshot,
   AudioDevice,
   AudioStatus,
+  FollowPhase,
+  FollowStatus,
   Background,
   ItemDraft,
   MediaRef,
@@ -41,6 +43,10 @@ export const CHANNELS = {
   audioDevices: 'xp:audio-devices',
   fetchXalt: 'xp:fetch-xalt',
   audioStatus: 'xp:audio-status',
+  followStatus: 'xp:follow-status',
+  getFollowStatus: 'xp:get-follow-status',
+  followHeard: 'xp:follow-heard',
+  followState: 'xp:follow-state',
   getAudioStatus: 'xp:get-audio-status',
   audioProgress: 'xp:audio-progress',
   audioProgressOut: 'xp:audio-progress-out',
@@ -104,6 +110,8 @@ export type AppAction =
   | { readonly type: 'xalt/link'; readonly link: string | null }
   /** Build a service from a setlist fetched from Xalt. */
   | { readonly type: 'xalt/import'; readonly service: XaltService }
+  /** Switch Follow along on or off. */
+  | { readonly type: 'follow/set'; readonly on: boolean }
   | { readonly type: 'service/title'; readonly title: string }
   | { readonly type: 'service/new'; readonly title: string; readonly date: string }
   | { readonly type: 'service/open'; readonly id: string }
@@ -187,6 +195,12 @@ export interface XPApi {
   pickAudio(): Promise<MediaRef | null>;
   /** The speakers and headphones this computer can play through. */
   listAudioDevices(): Promise<AudioDevice[]>;
+  getFollowStatus(): Promise<FollowStatus>;
+  onFollowStatus(callback: (status: FollowStatus) => void): () => void;
+  /** Used by the hidden listening window: what the speech engine heard. */
+  reportFollowHeard(text: string, final: boolean): void;
+  /** Used by the hidden listening window: whether it is loading, listening or has failed. */
+  reportFollowState(phase: FollowPhase, message: string | null): void;
   getAudioStatus(): Promise<AudioStatus>;
   onAudioStatus(callback: (status: AudioStatus) => void): () => void;
   /** Used by the hidden audio player to say how far through the track it is. */

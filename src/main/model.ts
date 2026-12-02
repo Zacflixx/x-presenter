@@ -3,9 +3,11 @@ import { isMediaName, isPictureName, isVideoName } from '../core/media';
 import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
+import { hear as hearSpeech, START_FOLLOW } from '../core/follow';
+import type { FollowState } from '../core/follow';
 import { checkLink, maskLink, parseFeed, planService, songKey, XALT_FEED_VERSION } from '../core/xalt';
 import type { XaltService } from '../core/xalt';
-import { applyPresenterCommand, initialPresenter, reconcile } from '../core/presenter';
+import { applyPresenterCommand, followWindow, initialPresenter, lyricVocabulary, reconcile } from '../core/presenter';
 import type { PresenterState } from '../core/presenter';
 import {
   cleanTitle,
@@ -38,6 +40,9 @@ import type {
   AppSettings,
   AudioState,
   AudioStatus,
+  FollowInfo,
+  FollowPhase,
+  FollowStatus,
   Background,
   MediaRef,
   OperatorView,
@@ -83,6 +88,7 @@ export interface ModelDeps {
 }
 
 export interface ModelSnapshot {
+  readonly follow: FollowInfo;
   readonly audio: AudioState | null;
   readonly activePropId: string | null;
   readonly share: ShareState | null;
@@ -153,6 +159,9 @@ export class AppModel {
   private share: ShareState | null = null;
   /** The background track. Not saved: music never starts by itself after a restart. */
   private audio: AudioState | null = null;
+  /** Follow along. Not saved: the microphone never starts by itself after a restart. */
+  private followInfo: FollowInfo = { phase: 'off', message: null };
+  private followState: FollowState = START_FOLLOW;
   /** The prop on screen, if any. Not saved. */
   private activePropId: string | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -280,6 +289,7 @@ export class AppModel {
       .map((s) => ({ id: s.id, title: s.title, author: s.author, sectionCount: s.sections.length }))
       .sort((a, b) => a.title.localeCompare(b.title, 'en-GB', { sensitivity: 'base' }));
     return {
+      follow: this.followInfo,
       audio: this.audio,
       activePropId: this.activePropId,
       share: this.share,
@@ -314,6 +324,37 @@ export class AppModel {
   }
 
   /** What the hidden audio player needs. */
+  followStatus(): FollowStatus {
+    return { on: this.followInfo.phase !== 'off', words: this.followInfo.phase === 'off' ? [] : lyricVocabulary(this.items(), this.lookup) };
+  }
+
+  /** The listening window says how it is getting on. */
+  setFollowPhase(phase: FollowPhase, message: string | null): void {
+    if (this.followInfo.phase === 'off') return;
+    this.followInfo = { phase: phase === 'off' ? 'error' : phase, message: message === null ? null : message.slice(0, 200) };
+    this.onChange();
+  }
+
+  /**
+   * Words heard by the microphone. Only moves the slides while one is live: it never shows a slide
+   * that is hidden by Blank, Logo, Clear or Share. Returns true if the slide moved.
+   */
+  hear(text: string, final: boolean): boolean {
+    if (this.followInfo.phase === 'off' || typeof text !== 'string' || text.length > 2000) return false;
+    const context = followWindow(this.presenter, this.items(), this.lookup);
+    if (!context) return false;
+    const result = hearSpeech(this.followState, text, final, context.texts, context.index, this.nowMs());
+    this.followState = result.state;
+    if (result.move === 0 || this.presenter.mode !== 'live') return false;
+    const command = result.move < 0 ? 'prev' : 'next';
+    for (let i = 0; i < Math.abs(result.move); i++) {
+      this.presenter = applyPresenterCommand(this.presenter, { type: command }, this.items(), this.lookup);
+    }
+    this.stashCursor();
+    this.onChange();
+    return true;
+  }
+
   audioStatus(): AudioStatus {
     return { audio: this.audio, device: this.settings.audioDevice?.id ?? null };
   }
@@ -567,6 +608,10 @@ export class AppModel {
         this.saveNow();
         break;
       }
+      case 'follow/set':
+        this.followInfo = action.on ? { phase: 'loading', message: null } : { phase: 'off', message: null };
+        this.followState = START_FOLLOW;
+        break;
       case 'xalt/link': {
         if (action.link === null || action.link.trim() === '') {
           this.settings = { ...this.settings, xaltLink: null };

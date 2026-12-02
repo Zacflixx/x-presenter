@@ -335,3 +335,4 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 .sd-empty { margin: auto; color: #9a9aa4; font-size: 4vh; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.tb.warn { background: transparent; border-color: var(--gold); color: var(--gold); }

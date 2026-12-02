@@ -120,6 +120,19 @@ export function Toolbar({ snapshot, dispatch, onEdit, onReflow, onChooseShare }:
       >
         Chords
       </button>
+      <button
+        type="button"
+        className={snapshot.follow.phase === 'off' ? 'tb' : snapshot.follow.phase === 'error' ? 'tb warn' : 'tb on'}
+        aria-pressed={snapshot.follow.phase !== 'off'}
+        title={
+          snapshot.follow.phase === 'error'
+            ? (snapshot.follow.message ?? 'Follow along has stopped.')
+            : 'Follow along: listens through the microphone and moves the slides as the words are sung. Blank, Logo and Clear always win, and any key takes over.'
+        }
+        onClick={() => dispatch({ type: 'follow/set', on: snapshot.follow.phase === 'off' })}
+      >
+        {snapshot.follow.phase === 'loading' ? 'Follow (loading)' : snapshot.follow.phase === 'error' ? 'Follow (stopped)' : snapshot.follow.phase === 'listening' ? 'Following' : 'Follow'}
+      </button>
 
       <span className="spacer" />
 

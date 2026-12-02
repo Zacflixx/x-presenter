@@ -12,7 +12,7 @@ A free-to-start church lyric and slide projector for Windows. Work in progress.
 
 ## Make the installer
 
-Run `npm run dist`. The installer is `release\X-Presenter-Setup-0.0.1.exe`. It installs for the current user only (no admin rights). It is unsigned, so Windows SmartScreen will warn: choose More info, then Run anyway.
+Run `npm run dist`. The first time it downloads a 40 MB speech model for Follow along (`npm run model`). The installer is `release\X-Presenter-Setup-0.0.1.exe`. It installs for the current user only (no admin rights). It is unsigned, so Windows SmartScreen will warn: choose More info, then Run anyway.
 
 ## Using it
 
@@ -48,6 +48,7 @@ Windows may ask to allow network access the first time. Allow it on private netw
 - **Background music:** the Audio tab in the bin imports MP3, WAV, OGG, M4A and FLAC tracks and plays them on this computer with a fade in and out, Repeat, Volume and a choice of output (speakers, headphones, HDMI). F5 fades the music out. The same output is used for shared screen sound. Make sure you have the right to play any music in a service.
 - **Props:** the Props tab holds name bars (a speaker's name and a second line) and logos. Click one to show it over the slides and again to hide it (F4 hides it). Blank hides it along with everything else.
 - **Xalt setlist:** File, Xalt setlist. Paste the private link made in Xalt and fetch. Open in X-Presenter builds a service from your Xalt setlist, with cue notes. Needs the Xalt side to be ready; see `docs/xalt-bridge.md`.
+- **Follow along:** the Follow button listens through the microphone and moves the slides on as the words are sung. Speech is recognised on this computer (nothing is sent anywhere) and the microphone is only open while Follow is on. It only goes forward, waits a moment between moves, and never moves while Blank, Logo or Clear is showing. Any key takes over. It follows a clear lead voice best; a loud band can confuse it.
 - **Undo and redo:** Ctrl+Z and Ctrl+Y undo song and setlist edits.
 - **Importing songs:** File, Import songs accepts plain text, ChordPro, OpenLP (.xml) and FreeShow (.show) files.
 

@@ -50,13 +50,14 @@ Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, test
 8. Share a screen or window, with computer sound, onto the projector. Done.
 9. Background music (Audio) and Props (name bars and logos over the slides). Done (this session).
 10. Xalt bridge: X-Presenter side built (see docs/xalt-bridge.md); Xalt side requested.
+11. Follow along (mic): listens on this computer with an offline speech engine (Vosk, small English model) and moves the slides forward as the words are sung. Built and tested with spoken audio; needs a real band test.
 Later: ProPresenter importer, chord transposing.
 
 ## Status
 
 Last updated: 2 Dec 2026.
 
-- Lint, typecheck and 197 tests pass, including randomised stress tests of the model (7,500 random actions across 5 seeds) and of the parsers, which found and fixed three real bugs (a malformed background reset the default; reading text lost leading punctuation; abbreviations like "e.g." gained a space). Production build and installer build work, and the packaged app starts.
+- Lint, typecheck and 215 tests pass, including randomised stress tests of the model (7,500 random actions across 5 seeds) and of the parsers, which found and fixed three real bugs (a malformed background reset the default; reading text lost leading punctuation; abbreviations like "e.g." gained a space). Production build and installer build work, and the packaged app starts.
 - Checked by script against the running app (no real screens used): the r2 layout at 1440 x 900 with a mixed service, thumbnails over backgrounds, countdown running, quick message on the projector view, Alt + arrow reordering of slides and playlist items, undo, the Messages dialog, and the stage display and projector pages in hidden windows. The exe icon was extracted and checked.
 - Also checked by script this session: Bible lookups in the real and the packaged app, the Scripture dialog, a generated WebM imported and played through the app's media address with seeking, bad video files refused and cleaned up, the chords view on the stage display, and the projector recovering by itself from a deliberately broken slide.
 - NOT yet checked on real hardware: the projector on a second screen, the stage display on a third screen, unplug and replug, a real phone and the QR scan, drag with a real mouse, picture backgrounds through a real projector, importing real OpenLP and FreeShow files, the Windows firewall prompt. Zac tests these at home (list below).
@@ -81,7 +82,8 @@ Last updated: 2 Dec 2026.
 16. Audio: in the bin choose Audio, Import track, pick an MP3, and click it. Check it fades in, the Pause and Stop buttons fade it out, Repeat loops it, and the Volume slider works. Choose your PA or HDMI output in the Output list and check the music comes from there. Then share a video (item 15) and check its sound comes out of the same device.
 17. Props: open the Props tab, edit the sample name bar, press it, and check it appears bottom-left on the projector over the slide, and hides with F4. Make a logo prop from a PNG and place it in a corner. Check Blank hides both.
 18. Xalt bridge: once the Xalt link exists, make one in Xalt, paste it in File, Xalt setlist, fetch, open a service, check the songs, keys and cue notes match what Xalt shows, then fetch again and check no copy is made.
-19. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
+19. Follow along: click Follow (allow the microphone if Windows asks). With a song live, sing or play it and watch the slides move on at the end of each slide. Try a band at full volume, talking, and a song repeated. Press Blank: the slides must stop moving. Press an arrow key to take over. Turn Follow off: the microphone should stop at once.
+20. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
 
 ## Tracker
 
@@ -109,6 +111,7 @@ Built
 - Background music: import MP3, WAV, OGG, M4A or FLAC (checked by decoding), play from the Audio tab with fade in and out, repeat, volume and a choice of output device; plays from a hidden player so it keeps going whatever the projector does; F5 fades it out
 - Props: name bars (lower thirds) and logos over the slides, set up in the Props tab, shown one at a time, hidden with F4; Blank hides them with the slide
 - Xalt bridge (X-Presenter side): paste a private link, fetch the setlists, Open in X-Presenter builds a service (songs matched by title, cue notes, welcome/notice items); contract and Xalt-side work in docs/xalt-bridge.md. Waiting on the Xalt endpoint; tested with an invented feed only
+- Follow along: Follow button in the toolbar. A hidden window opens the microphone only while it is on, runs Vosk (small English model, offline, about 40 MB, fetched by `npm run model`) restricted to the words in the service, and the matcher in `src/core/follow.ts` moves the slide forward one or two at a time. Never moves while Blank, Logo, Clear or Share is covering the screen, never goes back, waits 1.8 s between moves. Checked with a spoken test recording through the real app (moved at the right lines, no false moves)
 - Safety nets: error boundaries on every window, randomised stress tests, defensive loading of saved data
 - Installer: `npm run dist` makes `release/X-Presenter-Setup-0.0.1.exe` (per-user, no admin, unsigned so SmartScreen warns: More info, then Run anyway)
 
@@ -118,7 +121,7 @@ Stubbed (shown in the design, switched off or explained in the app)
 
 Planned
 - Code signing when it is worth paying for
-- Xalt endpoint in the Xalt repo (requested from the Xalt chat), chord transposing, other Bible translations that are public domain
+- Follow along improvements after a real band test (tuning, other languages), chord transposing, other Bible translations that are public domain
 - A tool to clean up pictures and videos that are no longer used
 
 Small follow-ups

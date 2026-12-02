@@ -17,6 +17,7 @@ import { buildRemoteUrl, pickLanAddress } from '../core/remote';
 import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, MediaRef, RemoteInfo } from '../core/types';
 import { AudioHost } from './audioHost';
+import { FollowHost } from './followHost';
 import { findPassage } from './bible';
 import { installShareHandler, listShareSources, webContentsOfFrame } from './share';
 import { importAudio, importImage, importVideo, MEDIA_EXTENSIONS } from './media';
@@ -29,6 +30,7 @@ import { RemoteServer } from './remoteServer';
 const PRELOAD = join(__dirname, 'preload.js');
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const MEDIA_SCHEME = 'xp-media';
+const MODEL_PATH = join(__dirname, '..', '..', '..', 'resources', 'vosk', 'model.tar.gz');
 const ICON_PATH = join(__dirname, '..', '..', '..', 'build', 'icon.png');
 
 // Pictures are served to the windows through our own address, so they can be shown without
@@ -45,6 +47,7 @@ let remote: RemoteServer | null = null;
 let operator: BrowserWindow | null = null;
 let projector: OutputWindow;
 let audioHost: AudioHost;
+let followHost: FollowHost;
 let stage: OutputWindow;
 let notice: string | null = null;
 let lastRemoteUrl: string | null = null;
@@ -87,6 +90,7 @@ function snapshot(): AppSnapshot {
   const info = remoteInfo();
   lastRemoteUrl = info.url;
   return {
+    follow: parts.follow,
     audio: parts.audio,
     activePropId: parts.activePropId,
     share: parts.share,
@@ -153,6 +157,7 @@ function pushAll(): void {
   projector?.push();
   projector?.send(CHANNELS.shareStatus, model.shareStatus());
   audioHost?.push();
+  followHost?.sync(model.followStatus().on);
   stage?.push();
   remote?.broadcast();
 }
@@ -318,6 +323,16 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.pickAudio, () => pickAudio());
   ipcMain.handle(CHANNELS.audioDevices, () => audioHost.devices());
   ipcMain.handle(CHANNELS.getAudioStatus, () => model.audioStatus());
+  ipcMain.handle(CHANNELS.getFollowStatus, () => model.followStatus());
+  // What the listening window hears. Only that window may say so, and a slide change is pushed out only when one happens.
+  ipcMain.on(CHANNELS.followHeard, (e, text: unknown, final: unknown) => {
+    if (!followHost.owns(e.sender) || typeof text !== 'string' || typeof final !== 'boolean') return;
+    if (model.hear(text, final)) pushAll();
+  });
+  ipcMain.on(CHANNELS.followState, (e, phase: unknown, message: unknown) => {
+    if (!followHost.owns(e.sender)) return;
+    if (phase === 'loading' || phase === 'listening' || phase === 'error') model.setFollowPhase(phase, typeof message === 'string' ? message : null);
+  });
   // The hidden player says how far through the track it is; pass it on to the operator window.
   ipcMain.on(CHANNELS.audioProgress, (_e, positionMs: unknown, durationMs: unknown) => {
     if (typeof positionMs === 'number' && typeof durationMs === 'number' && operator && !operator.isDestroyed()) {
@@ -372,12 +387,15 @@ const CONTENT_TYPES: Record<string, string> = {
  */
 function registerMedia(): void {
   protocol.handle(MEDIA_SCHEME, async (request) => {
-    const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
-    if (!isMediaName(name)) return new Response('Not found', { status: 404 });
-    const path = join(mediaDir, name);
+    const url = new URL(request.url);
+    const name = decodeURIComponent(url.pathname.slice(1));
+    // The one built-in file the pages may read: the speech model for Follow along.
+    const isModel = url.hostname === 'asset' && name === 'vosk-model.tar.gz';
+    if (!isModel && !isMediaName(name)) return new Response('Not found', { status: 404 });
+    const path = isModel ? MODEL_PATH : join(mediaDir, name);
     try {
       const size = (await stat(path)).size;
-      const type = CONTENT_TYPES[extname(name).slice(1)] ?? 'application/octet-stream';
+      const type = isModel ? 'application/gzip' : (CONTENT_TYPES[extname(name).slice(1)] ?? 'application/octet-stream');
       const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '');
       let start = 0;
       let end = size - 1;
@@ -469,13 +487,15 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     // Nothing may use the camera, microphone or screen, except the projector page capturing the screen the operator chose.
-    session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback((permission as string) === 'display-capture' && projector.ownsWebContents(wc)));
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback) =>
+      callback(((permission as string) === 'display-capture' && projector.ownsWebContents(wc)) || (permission === 'media' && followHost.owns(wc)))
+    );
     // Naming the speakers needs the media permission check to pass. That only reveals device names; asking for the
     // microphone or camera is still refused above, and nothing in the app ever asks.
     session.defaultSession.setPermissionCheckHandler(
       (wc, permission) =>
         ((permission as string) === 'display-capture' && projector.ownsWebContents(wc)) ||
-        (permission === 'media' && (audioHost.owns(wc) || (wc !== null && BrowserWindow.fromWebContents(wc) !== null)))
+        (permission === 'media' && (audioHost.owns(wc) || followHost.owns(wc) || (wc !== null && BrowserWindow.fromWebContents(wc) !== null)))
     );
     mediaDir = join(app.getPath('userData'), 'media');
     registerMedia();
@@ -487,6 +507,7 @@ if (!app.requestSingleInstanceLock()) {
       pushAll
     );
     makeOutputs();
+    followHost = new FollowHost(PRELOAD, () => model.followStatus(), CHANNELS.followStatus);
     audioHost = new AudioHost(PRELOAD, () => model.audioStatus(), CHANNELS.audioStatus);
     installShareHandler(session.defaultSession, {
       getShare: () => model.shareStatus().share,
@@ -518,6 +539,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => {
+    followHost?.destroy();
     model?.flush();
     void remote?.stop();
   });

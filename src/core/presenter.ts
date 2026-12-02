@@ -122,3 +122,48 @@ export function applyPresenterCommand(
   }
 }
 
+
+/** The text of a slide, as one line of words. */
+function slideText(song: { readonly sections: readonly { readonly slides: readonly { readonly lines: readonly string[] }[] }[] }, cursor: Cursor): string {
+  return song.sections[cursor.sectionIndex]?.slides[cursor.slideIndex]?.lines.join(' ') ?? '';
+}
+
+/**
+ * The slide on screen and a few around it, as text, for Follow along. `index` is the position of the
+ * slide on screen within `texts`. Returns null when there is nothing to follow.
+ */
+export function followWindow(
+  state: PresenterState,
+  setlist: readonly SetlistItem[],
+  lookup: SongLookup,
+  before = 1,
+  after = 3
+): { readonly texts: readonly string[]; readonly index: number } | null {
+  const frames = flattenFrames(setlist, lookup);
+  const at = frameIndexOf(frames, state.cursor);
+  if (at < 0) return null;
+  const from = Math.max(0, at - before);
+  const texts = frames.slice(from, at + after + 1).map((frame) => {
+    const item = setlist[frame.itemIndex];
+    const song = item ? lookup(item) : undefined;
+    return song ? slideText(song, frame) : '';
+  });
+  return { texts, index: at - from };
+}
+
+/** Every different word in the setlist's songs and readings, so the speech engine only has to choose between those. */
+export function lyricVocabulary(setlist: readonly SetlistItem[], lookup: SongLookup, limit = 1500): string[] {
+  const words = new Set<string>();
+  for (const item of setlist) {
+    const song = lookup(item);
+    if (!song) continue;
+    for (const section of song.sections) {
+      for (const slide of section.slides) {
+        for (const w of slide.lines.join(' ').toLowerCase().replace(/['\u2019]/g, '').split(/[^\p{L}\p{N}]+/u)) {
+          if (w !== '' && words.size < limit) words.add(w);
+        }
+      }
+    }
+  }
+  return [...words];
+}
