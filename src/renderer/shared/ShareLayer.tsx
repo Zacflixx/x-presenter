@@ -39,9 +39,11 @@ export function ShareLayer({ status }: ShareLayerProps): React.JSX.Element | nul
           videoRef.current.srcObject = stream;
           void videoRef.current.play().catch(() => undefined);
         }
-      } catch {
+      } catch (error) {
         stop();
-        window.xp.dispatch({ type: 'share/ended', reason: 'The screen or window could not be shared, so the slides are back.' });
+        // Say what the browser reported (for example NotAllowedError or NotReadableError) so the cause can be found.
+        const why = error instanceof Error && error.name !== '' ? ` (${error.name}${error.message ? `: ${error.message.slice(0, 120)}` : ''})` : '';
+        window.xp.dispatch({ type: 'share/ended', reason: `The screen or window could not be shared${why}, so the slides are back.` });
       }
     },
     [stop]
