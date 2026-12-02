@@ -1,5 +1,5 @@
 import type { PresenterCommand } from './presenter';
-import type { AppSnapshot, SlideView } from './types';
+import type { AppSnapshot, Background, ItemDraft, MediaRef, SetlistItem, SlideView, StageView, Welcome } from './types';
 
 /** Names of the messages between the windows and the main process. */
 export const CHANNELS = {
@@ -7,29 +7,61 @@ export const CHANNELS = {
   snapshot: 'xp:snapshot',
   dispatch: 'xp:dispatch',
   getSong: 'xp:get-song',
+  getItem: 'xp:get-item',
   importFiles: 'xp:import-files',
-  openProjector: 'xp:open-projector',
-  closeProjector: 'xp:close-projector',
+  pickImage: 'xp:pick-image',
+  openOutput: 'xp:open-output',
+  closeOutput: 'xp:close-output',
   getProjectorView: 'xp:get-projector-view',
-  projectorView: 'xp:projector-view'
+  projectorView: 'xp:projector-view',
+  getStageView: 'xp:get-stage-view',
+  stageView: 'xp:stage-view'
 } as const;
+
+/** The two extra windows. */
+export type OutputName = 'projector' | 'stage';
 
 /** Everything the operator window can ask the app to do. */
 export type AppAction =
   | PresenterCommand
-  | { readonly type: 'song/save'; readonly id: string | null; readonly title: string; readonly source: string }
+  | {
+      readonly type: 'song/save';
+      readonly id: string | null;
+      readonly title: string;
+      readonly source: string;
+      /** The song's own background, or null to use the default. */
+      readonly background: Background | null;
+    }
   | { readonly type: 'song/delete'; readonly id: string }
   | { readonly type: 'setlist/add'; readonly songId: string }
   | { readonly type: 'setlist/remove'; readonly itemId: string }
   | { readonly type: 'setlist/move'; readonly itemId: string; readonly delta: -1 | 1 }
   | { readonly type: 'setlist/clear' }
   | { readonly type: 'setlist/cue'; readonly itemId: string; readonly cue: string }
-  | { readonly type: 'service/title'; readonly title: string };
+  | { readonly type: 'item/add'; readonly draft: ItemDraft; readonly background: Background | null }
+  | {
+      readonly type: 'item/update';
+      readonly itemId: string;
+      /** New text for a notice, reading or closing item. Null keeps the text. */
+      readonly draft: ItemDraft | null;
+      /** The item's own background, or null to use the song's or the default. */
+      readonly background: Background | null;
+    }
+  | { readonly type: 'service/title'; readonly title: string }
+  | { readonly type: 'service/new'; readonly title: string; readonly date: string }
+  | { readonly type: 'service/open'; readonly id: string }
+  | { readonly type: 'service/rename'; readonly id: string; readonly title: string }
+  | { readonly type: 'service/date'; readonly id: string; readonly date: string }
+  | { readonly type: 'service/duplicate'; readonly id: string }
+  | { readonly type: 'service/delete'; readonly id: string }
+  | { readonly type: 'settings/welcome'; readonly welcome: Welcome }
+  | { readonly type: 'settings/background'; readonly background: Background };
 
 export interface EditableSong {
   readonly id: string;
   readonly title: string;
   readonly source: string;
+  readonly background: Background | null;
 }
 
 /** The API the preload script exposes to the windows as window.xp. */
@@ -38,10 +70,15 @@ export interface XPApi {
   onSnapshot(callback: (snapshot: AppSnapshot) => void): () => void;
   dispatch(action: AppAction): void;
   getSong(id: string): Promise<EditableSong | null>;
+  getItem(itemId: string): Promise<SetlistItem | null>;
   /** Opens a file picker and imports the chosen files. Resolves with how many songs were added. */
   importFiles(): Promise<number>;
-  openProjector(displayId: number): void;
-  closeProjector(): void;
+  /** Opens a picture picker and copies the picture into the app. Null if cancelled or unreadable. */
+  pickImage(): Promise<MediaRef | null>;
+  openOutput(name: OutputName, displayId: number): void;
+  closeOutput(name: OutputName): void;
   getProjectorView(): Promise<SlideView>;
   onProjectorView(callback: (view: SlideView) => void): () => void;
+  getStageView(): Promise<StageView>;
+  onStageView(callback: (view: StageView) => void): () => void;
 }

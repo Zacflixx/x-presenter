@@ -1,4 +1,4 @@
-import type { DisplayMode, SetlistItem, SongLookup } from './types';
+﻿import type { DisplayMode, SetlistItem, SongLookup } from './types';
 
 export interface Cursor {
   readonly itemIndex: number;
@@ -37,7 +37,7 @@ export function initialPresenter(): PresenterState {
 export function flattenFrames(setlist: readonly SetlistItem[], lookup: SongLookup): Cursor[] {
   const frames: Cursor[] = [];
   setlist.forEach((item, itemIndex) => {
-    const song = lookup(item.songId);
+    const song = lookup(item);
     if (!song) return;
     song.sections.forEach((section, sectionIndex) => {
       section.slides.forEach((_slide, slideIndex) => {
@@ -109,7 +109,7 @@ export function applyPresenterCommand(
     }
     case 'jump': {
       const item = setlist[command.itemIndex];
-      const song = item ? lookup(item.songId) : undefined;
+      const song = item ? lookup(item) : undefined;
       const section = song?.sections[command.sectionIndex];
       if (!section) return state;
       const slideIndex = command.slideIndex ?? 0;
@@ -121,3 +121,4 @@ export function applyPresenterCommand(
     }
   }
 }
+

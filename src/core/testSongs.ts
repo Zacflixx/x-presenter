@@ -1,4 +1,4 @@
-// Test data only: public domain or invented text. Never real copyrighted lyrics.
+﻿// Test data only: public domain or invented text. Never real copyrighted lyrics.
 import { parseSong } from './parser';
 import type { Song, SongLookup } from './types';
 
@@ -46,5 +46,6 @@ export function makeSong(id: string, source: string, title?: string): Song {
 
 export function lookupOf(...songs: Song[]): SongLookup {
   const map = new Map(songs.map((s) => [s.id, s]));
-  return (id) => map.get(id);
+  return (item) => (item.kind === 'song' ? map.get(item.songId) : undefined);
 }
+

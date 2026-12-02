@@ -42,7 +42,8 @@ describe('shortLabel', () => {
     expect(shortLabel('Chorus 2', 'chorus')).toBe('C2');
     expect(shortLabel('Bridge', 'bridge')).toBe('B');
     expect(shortLabel('Outro', 'outro')).toBe('E');
-    expect(shortLabel('Interlude', 'other')).toBe('In');
+    expect(shortLabel('Interlude', 'other')).toBe('Interlude');
+    expect(shortLabel('A very long custom heading', 'other')).toBe('A ');
   });
 });
 

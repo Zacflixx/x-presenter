@@ -46,8 +46,10 @@ const SHORT_PREFIX: Record<SectionKind, string> = {
 /** Short chip text for a section: "Verse 2" becomes V2, "Chorus" becomes C. */
 export function shortLabel(label: string, kind: SectionKind): string {
   const number = /(\d+)$/.exec(label)?.[1] ?? '';
-  const prefix = SHORT_PREFIX[kind] || label.slice(0, 2);
-  return `${prefix}${number}`;
+  const prefix = SHORT_PREFIX[kind];
+  if (prefix) return `${prefix}${number}`;
+  // Sections without a standard letter (Notice, Reading, Interlude) keep their name if it is short.
+  return label.length <= 10 ? label : label.slice(0, 2);
 }
 
 export function kindName(kind: SectionKind): string {

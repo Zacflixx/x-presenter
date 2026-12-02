@@ -1,7 +1,12 @@
-import type { SetlistItem } from './types';
+import { itemFromDraft } from './decks';
+import type { Background, ItemDraft, SetlistItem } from './types';
 
 export function addSong(list: readonly SetlistItem[], songId: string, itemId: string): SetlistItem[] {
-  return [...list, { id: itemId, songId }];
+  return [...list, { id: itemId, kind: 'song', songId }];
+}
+
+export function addDraft(list: readonly SetlistItem[], draft: ItemDraft, itemId: string): SetlistItem[] {
+  return [...list, itemFromDraft(itemId, draft)];
 }
 
 /** Sets or clears (empty text) the cue note on one item. */
@@ -9,7 +14,34 @@ export function setCue(list: readonly SetlistItem[], itemId: string, cue: string
   const text = cue.trim().slice(0, 300);
   return list.map((item) => {
     if (item.id !== itemId) return item;
-    return text === '' ? { id: item.id, songId: item.songId } : { ...item, cue: text };
+    if (text !== '') return { ...item, cue: text };
+    const { cue: removed, ...rest } = item;
+    void removed;
+    return rest;
+  });
+}
+
+/**
+ * Changes an item. `draft` (when given and of the same kind) replaces its text; `background`
+ * sets its own background, or null to go back to the song's or the default one.
+ */
+export function updateItem(
+  list: readonly SetlistItem[],
+  itemId: string,
+  draft: ItemDraft | null,
+  background: Background | null
+): SetlistItem[] {
+  return list.map((item) => {
+    if (item.id !== itemId) return item;
+    let next: SetlistItem = item;
+    if (draft && draft.kind === item.kind) {
+      const rebuilt = itemFromDraft(item.id, draft);
+      next = { ...rebuilt, ...(item.cue !== undefined ? { cue: item.cue } : {}) };
+    }
+    if (background) return { ...next, background };
+    const { background: removed, ...rest } = next;
+    void removed;
+    return rest as SetlistItem;
   });
 }
 
@@ -18,7 +50,7 @@ export function removeItem(list: readonly SetlistItem[], itemId: string): Setlis
 }
 
 export function removeSong(list: readonly SetlistItem[], songId: string): SetlistItem[] {
-  return list.filter((item) => item.songId !== songId);
+  return list.filter((item) => !(item.kind === 'song' && item.songId === songId));
 }
 
 /** Moves an item up (-1) or down (+1). Out-of-range moves leave the list unchanged. */

@@ -1,7 +1,10 @@
+import { DEFAULT_WELCOME, welcomeLines } from './decks';
 import { shortLabel } from './labels';
 import { flattenFrames } from './presenter';
 import type { Cursor, PresenterState } from './presenter';
+import { DEFAULT_BACKGROUND, styleFor } from './style';
 import type {
+  Background,
   GridSlide,
   LyricsView,
   OperatorView,
@@ -10,10 +13,21 @@ import type {
   SetlistItem,
   SlideView,
   Song,
-  SongOverview,
   SongLookup,
-  UpcomingView
+  SongOverview,
+  StageStyle,
+  StageView,
+  UpcomingView,
+  Welcome
 } from './types';
+
+/** Settings that affect how slides look. */
+export interface ViewExtras {
+  readonly welcome: Welcome;
+  readonly defaultBackground: Background;
+}
+
+export const DEFAULT_EXTRAS: ViewExtras = { welcome: DEFAULT_WELCOME, defaultBackground: DEFAULT_BACKGROUND };
 
 function slideTotal(song: Song): number {
   return song.sections.reduce((n, s) => n + s.slides.length, 0);
@@ -26,14 +40,19 @@ function songSlideIndex(song: Song, sectionIndex: number, slideIndex: number): n
   return n + slideIndex;
 }
 
+function styleOf(song: Song | undefined, extras: ViewExtras): StageStyle {
+  return styleFor(song?.background ?? extras.defaultBackground);
+}
+
 function frameToLyrics(
   frame: Cursor | undefined,
   setlist: readonly SetlistItem[],
-  lookup: SongLookup
+  lookup: SongLookup,
+  extras: ViewExtras
 ): LyricsView | null {
   if (!frame) return null;
   const item = setlist[frame.itemIndex];
-  const song = item ? lookup(item.songId) : undefined;
+  const song = item ? lookup(item) : undefined;
   const section = song?.sections[frame.sectionIndex];
   const slide = section?.slides[frame.slideIndex];
   if (!song || !section || !slide) return null;
@@ -42,6 +61,8 @@ function frameToLyrics(
     sectionLabel: section.label,
     sectionKind: section.kind,
     lines: slide.lines,
+    image: slide.image ?? null,
+    style: styleOf(song, extras),
     slideNumber: frame.slideIndex + 1,
     slideCount: section.slides.length,
     songSlideNumber: songSlideIndex(song, frame.sectionIndex, frame.slideIndex) + 1,
@@ -57,23 +78,33 @@ function sameFrame(a: Cursor, b: Cursor): boolean {
 export function buildProjectorView(
   state: PresenterState,
   setlist: readonly SetlistItem[],
-  lookup: SongLookup
+  lookup: SongLookup,
+  extras: ViewExtras = DEFAULT_EXTRAS
 ): SlideView {
   if (state.mode === 'blank') return { kind: 'blank' };
-  if (state.mode === 'logo') return { kind: 'logo' };
-  if (state.mode === 'clear') return { kind: 'clear' };
   const frames = flattenFrames(setlist, lookup);
   const frame = frames.find((f) => sameFrame(f, state.cursor));
-  const lyrics = frameToLyrics(frame, setlist, lookup);
-  return lyrics ? { kind: 'lyrics', ...lyrics } : { kind: 'logo' };
-}
+  const lyrics = frameToLyrics(frame, setlist, lookup, extras);
 
-/** What the projector shows right now, worked out from the operator view (for the live preview). */
-export function operatorToSlideView(view: OperatorView): SlideView {
-  if (view.mode === 'blank') return { kind: 'blank' };
-  if (view.mode === 'clear') return { kind: 'clear' };
-  if (view.mode === 'logo' || !view.current) return { kind: 'logo' };
-  return { kind: 'lyrics', ...view.current };
+  if (state.mode === 'logo') {
+    return {
+      kind: 'logo',
+      lines: welcomeLines(extras.welcome),
+      image: extras.welcome.image,
+      style: styleFor(extras.defaultBackground)
+    };
+  }
+  if (state.mode === 'clear') {
+    // Clear keeps the background of the slide that was showing.
+    return { kind: 'clear', style: lyrics?.style ?? styleFor(extras.defaultBackground) };
+  }
+  if (lyrics) return { kind: 'lyrics', ...lyrics };
+  return {
+    kind: 'logo',
+    lines: welcomeLines(extras.welcome),
+    image: extras.welcome.image,
+    style: styleFor(extras.defaultBackground)
+  };
 }
 
 /** A lyrics slide as a SlideView, or null. Used for the "next" preview. */
@@ -126,6 +157,7 @@ function overview(
     itemId: item.id,
     itemIndex,
     itemCount,
+    itemKind: item.kind,
     title: song.title,
     key: song.key,
     author: song.author,
@@ -136,8 +168,13 @@ function overview(
   };
 }
 
-function upcomingOf(frame: Cursor | undefined, setlist: readonly SetlistItem[], lookup: SongLookup): UpcomingView | null {
-  const lyrics = frameToLyrics(frame, setlist, lookup);
+function upcomingOf(
+  frame: Cursor | undefined,
+  setlist: readonly SetlistItem[],
+  lookup: SongLookup,
+  extras: ViewExtras
+): UpcomingView | null {
+  const lyrics = frameToLyrics(frame, setlist, lookup, extras);
   return lyrics
     ? { sectionLabel: lyrics.sectionLabel, songTitle: lyrics.songTitle, songSlideNumber: lyrics.songSlideNumber }
     : null;
@@ -147,14 +184,15 @@ function upcomingOf(frame: Cursor | undefined, setlist: readonly SetlistItem[], 
 export function buildOperatorView(
   state: PresenterState,
   setlist: readonly SetlistItem[],
-  lookup: SongLookup
+  lookup: SongLookup,
+  extras: ViewExtras = DEFAULT_EXTRAS
 ): OperatorView {
   const frames = flattenFrames(setlist, lookup);
   const idx = frames.findIndex((f) => sameFrame(f, state.cursor));
   const currentFrame = idx >= 0 ? frames[idx] : undefined;
   const nextFrame = idx >= 0 ? frames[idx + 1] : frames[0];
   const upcoming = [1, 2]
-    .map((n) => upcomingOf(idx >= 0 ? frames[idx + 1 + n] : frames[n], setlist, lookup))
+    .map((n) => upcomingOf(idx >= 0 ? frames[idx + 1 + n] : frames[n], setlist, lookup, extras))
     .filter((u): u is UpcomingView => u !== null);
 
   const outline: OutlineItem[] = [];
@@ -162,12 +200,13 @@ export function buildOperatorView(
   const selectedItem = currentFrame?.itemIndex ?? (setlist.length > 0 ? 0 : -1);
 
   setlist.forEach((item, itemIndex) => {
-    const song = lookup(item.songId);
+    const song = lookup(item);
     if (!song) return;
     outline.push({
       itemId: item.id,
       itemIndex,
-      songId: item.songId,
+      itemKind: item.kind,
+      songId: item.kind === 'song' ? item.songId : null,
       title: song.title,
       key: song.key,
       slideCount: slideTotal(song),
@@ -182,10 +221,23 @@ export function buildOperatorView(
 
   return {
     mode: state.mode,
-    current: frameToLyrics(currentFrame, setlist, lookup),
-    next: frameToLyrics(nextFrame, setlist, lookup),
+    screen: buildProjectorView(state, setlist, lookup, extras),
+    current: frameToLyrics(currentFrame, setlist, lookup, extras),
+    next: frameToLyrics(nextFrame, setlist, lookup, extras),
     upcoming,
     song: songView,
     outline
+  };
+}
+
+/** What the band and singers see: the current slide big, and what comes next. */
+export function buildStageView(view: OperatorView): StageView {
+  return {
+    mode: view.mode,
+    songTitle: view.current?.songTitle ?? null,
+    sectionLabel: view.current?.sectionLabel ?? null,
+    lines: view.current?.lines ?? [],
+    nextLabel: view.next ? `${view.next.sectionLabel} · ${view.next.songTitle}` : null,
+    nextLines: view.next?.lines ?? []
   };
 }

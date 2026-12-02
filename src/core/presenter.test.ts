@@ -1,17 +1,17 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { applyPresenterCommand, flattenFrames, initialPresenter, reconcile } from './presenter';
 import type { PresenterCommand, PresenterState } from './presenter';
 import { addSong, moveItem, removeItem, removeSong, setCue } from './setlist';
 import { AMAZING_GRACE_PLAIN, BE_THOU_MY_VISION_CHORDPRO, lookupOf, makeSong } from './testSongs';
 import type { SetlistItem } from './types';
-import { buildOperatorView, buildProjectorView, lyricsToSlideView, operatorToSlideView } from './view';
+import { buildOperatorView, buildProjectorView, buildStageView, lyricsToSlideView } from './view';
 
 const grace = makeSong('grace', AMAZING_GRACE_PLAIN, 'Amazing Grace');
 const vision = makeSong('vision', BE_THOU_MY_VISION_CHORDPRO);
 const lookup = lookupOf(grace, vision);
 const setlist: SetlistItem[] = [
-  { id: 'a', songId: 'grace' },
-  { id: 'b', songId: 'vision' }
+  { id: 'a', kind: 'song', songId: 'grace' },
+  { id: 'b', kind: 'song', songId: 'vision' }
 ];
 
 function run(state: PresenterState, ...commands: PresenterCommand[]): PresenterState {
@@ -89,7 +89,7 @@ describe('presenter navigation', () => {
 describe('clear, live and slide jumps', () => {
   it('clear shows the background only and toggles back', () => {
     let s = run(initialPresenter(), { type: 'next' }, { type: 'clear' });
-    expect(buildProjectorView(s, setlist, lookup)).toEqual({ kind: 'clear' });
+    expect(buildProjectorView(s, setlist, lookup)).toMatchObject({ kind: 'clear' });
     s = run(s, { type: 'clear' });
     expect(s.mode).toBe('live');
   });
@@ -106,7 +106,7 @@ describe('clear, live and slide jumps', () => {
 
   it('jumps to a specific slide within a section', () => {
     const long = makeSong('long', Array.from({ length: 8 }, (_, i) => `Line ${i + 1}`).join('\n'), 'Long');
-    const list: SetlistItem[] = [{ id: 'x', songId: 'long' }];
+    const list: SetlistItem[] = [{ id: 'x', kind: 'song', songId: 'long' }];
     const look = lookupOf(long);
     const s = applyPresenterCommand(initialPresenter(), { type: 'jump', itemIndex: 0, sectionIndex: 0, slideIndex: 1 }, list, look);
     expect(s.cursor.slideIndex).toBe(1);
@@ -140,14 +140,25 @@ describe('song overview for the operator grid', () => {
     expect(list[0]?.cue).toBe('Hold on the chorus');
     expect(buildOperatorView(initialPresenter(), list, lookup).outline[0]?.cue).toBe('Hold on the chorus');
     list = setCue(list, 'a', '   ');
-    expect(list[0]).toEqual({ id: 'a', songId: 'grace' });
+    expect(list[0]).toEqual({ id: 'a', kind: 'song', songId: 'grace' });
   });
 
   it('turns the operator view into what the screen shows', () => {
     const live = buildOperatorView(run(initialPresenter(), { type: 'next' }), setlist, lookup);
-    expect(operatorToSlideView(live).kind).toBe('lyrics');
-    expect(operatorToSlideView(buildOperatorView(initialPresenter(), setlist, lookup)).kind).toBe('logo');
+    expect(live.screen.kind).toBe('lyrics');
+    expect(buildOperatorView(initialPresenter(), setlist, lookup).screen.kind).toBe('logo');
     expect(lyricsToSlideView(null)).toBeNull();
+    expect(lyricsToSlideView(live.current)?.kind).toBe('lyrics');
+  });
+
+  it('builds the stage view from the operator view', () => {
+    const op = buildOperatorView(run(initialPresenter(), { type: 'jump', itemIndex: 0, sectionIndex: 0 }), setlist, lookup);
+    const stage = buildStageView(op);
+    expect(stage.songTitle).toBe('Amazing Grace');
+    expect(stage.lines[0]).toBe('Amazing grace, how sweet the sound,');
+    expect(stage.nextLabel).toContain('Verse 2');
+    expect(stage.nextLines[0]).toBe("'Twas grace that taught my heart to fear,");
+    expect(buildStageView(buildOperatorView(initialPresenter(), [], lookup))).toMatchObject({ lines: [], nextLabel: null });
   });
 });
 
@@ -177,3 +188,4 @@ describe('views', () => {
     expect(buildProjectorView(s, [], lookup).kind).toBe('logo');
   });
 });
+
