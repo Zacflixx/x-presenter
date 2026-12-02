@@ -18,6 +18,7 @@ export function AppearanceDialog({ settings, dispatch, onClose }: AppearanceDial
   const [text, setText] = useState(settings.welcome.text);
   const [image, setImage] = useState<string | null>(settings.welcome.image);
   const [background, setBackground] = useState<Background>(settings.defaultBackground);
+  const [licenceTools, setLicenceTools] = useState(settings.licenceTools);
 
   const preview = useMemo(
     () => ({
@@ -67,6 +68,15 @@ export function AppearanceDialog({ settings, dispatch, onClose }: AppearanceDial
       <p className="muted2">Used by every song and item that does not have its own background.</p>
       <BackgroundPicker value={background} onChange={(b) => b && setBackground(b)} inheritLabel={null} inheritedFrom={background} />
 
+      <h3 className="sub">Song licence</h3>
+      <label className="row">
+        <input type="checkbox" checked={licenceTools} onChange={(e) => setLicenceTools(e.target.checked)} />
+        <span>My church uses CCLI (or a similar song licence)</span>
+      </label>
+      <p className="muted2">
+        Switched off, the Licence report, the CCLI number and copyright boxes in the song editor, and the credit line are hidden, and songs shown are no longer noted. Writers can still be added to songs. Your songs and earlier notes are kept.
+      </p>
+
       <div className="row end">
         <button type="button" onClick={onClose}>
           Cancel
@@ -77,6 +87,7 @@ export function AppearanceDialog({ settings, dispatch, onClose }: AppearanceDial
           onClick={() => {
             dispatch({ type: 'settings/welcome', welcome: { text, image } });
             dispatch({ type: 'settings/background', background });
+            if (licenceTools !== settings.licenceTools) dispatch({ type: 'settings/licence', on: licenceTools });
             onClose();
           }}
         >

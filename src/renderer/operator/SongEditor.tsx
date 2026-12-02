@@ -13,11 +13,13 @@ interface SongEditorProps {
     readonly background: Background | null;
   };
   readonly defaultBackground: Background;
+  /** False for a church that does not use CCLI: the CCLI number and copyright boxes are hidden. */
+  readonly licenceTools: boolean;
   readonly onSave: (id: string | null, title: string, source: string, background: Background | null) => void;
   readonly onCancel: () => void;
 }
 
-export function SongEditor({ initial, defaultBackground, onSave, onCancel }: SongEditorProps): React.JSX.Element {
+export function SongEditor({ initial, defaultBackground, licenceTools, onSave, onCancel }: SongEditorProps): React.JSX.Element {
   const [title, setTitle] = useState(initial.title);
   const [source, setSource] = useState(initial.source);
   const [background, setBackground] = useState<Background | null>(initial.background);
@@ -47,14 +49,18 @@ export function SongEditor({ initial, defaultBackground, onSave, onCancel }: Son
           <span>Writer</span>
           <input value={info.author} maxLength={200} onChange={(e) => changeInfo({ ...info, author: e.target.value })} placeholder="Who wrote it" />
         </label>
-        <label className="field">
-          <span>CCLI song number</span>
-          <input value={info.ccli} maxLength={20} inputMode="numeric" onChange={(e) => changeInfo({ ...info, ccli: e.target.value })} placeholder="For example 1234567" />
-        </label>
-        <label className="field grow">
-          <span>Copyright line</span>
-          <input value={info.copyright} maxLength={200} onChange={(e) => changeInfo({ ...info, copyright: e.target.value })} placeholder="For example © 2020 Name Music" />
-        </label>
+        {licenceTools ? (
+          <>
+            <label className="field">
+              <span>CCLI song number</span>
+              <input value={info.ccli} maxLength={20} inputMode="numeric" onChange={(e) => changeInfo({ ...info, ccli: e.target.value })} placeholder="For example 1234567" />
+            </label>
+            <label className="field grow">
+              <span>Copyright line</span>
+              <input value={info.copyright} maxLength={200} onChange={(e) => changeInfo({ ...info, copyright: e.target.value })} placeholder="For example © 2020 Name Music" />
+            </label>
+          </>
+        ) : null}
       </div>
       <label className="field grow">
         <span>Lyrics (plain text or ChordPro). Put a heading such as Verse 1 or Chorus on its own line.</span>

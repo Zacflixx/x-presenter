@@ -373,6 +373,7 @@ export function App(): React.JSX.Element {
       {editor ? (
         <SongEditor
           initial={editor}
+          licenceTools={snapshot.settings.licenceTools}
           defaultBackground={snapshot.settings.defaultBackground}
           onCancel={() => setEditor(null)}
           onSave={(id, title, source, background) => {

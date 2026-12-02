@@ -39,6 +39,7 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] File, Licence report: the song you just showed is listed for the right day. Copy list pastes neatly into a spreadsheet. Save as CSV opens in Excel.
 - [ ] Tick the credit line: small print shows on the first slide of the song only, readable on the projector, and on the stage display too.
 - [ ] A song with no CCLI number is marked as missing in the report.
+- [ ] File, Appearance: untick My church uses CCLI. Save. The Licence report menu item is gone and the song editor has no CCLI or copyright boxes. Tick it again: they return.
 
 ## Timers and messages
 - [ ] A Countdown item runs on the projector.

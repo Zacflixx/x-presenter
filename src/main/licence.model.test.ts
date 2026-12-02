@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AppModel } from './model';
+import { parseStoredData } from './persistence';
 import type { Persistence, StoredData } from './persistence';
 
 class MemoryPersistence implements Persistence {
@@ -72,5 +73,45 @@ describe('AppModel: licence details', () => {
     model.dispatch({ type: 'jump', itemIndex: 1, sectionIndex: 0 });
     model.dispatch({ type: 'song/delete', id });
     expect(model.licenceReport('2026-12-01', '2026-12-31').map((r) => r.title)).toEqual(['Morning Light']);
+  });
+});
+
+describe('AppModel: church without CCLI', () => {
+  it('is on by default, and switching it off hides the credit and stops noting songs', () => {
+    const model = makeModel();
+    expect(model.appSettings().licenceTools).toBe(true);
+    addSong(model);
+    model.dispatch({ type: 'settings/credit', show: true });
+    model.dispatch({ type: 'settings/licence', on: false });
+    expect(model.appSettings().licenceTools).toBe(false);
+    model.dispatch({ type: 'jump', itemIndex: 1, sectionIndex: 0 });
+    expect(model.projectorView()).toMatchObject({ kind: 'lyrics', credit: null });
+    expect(model.licenceReport('2026-12-01', '2026-12-31')).toEqual([]);
+  });
+
+  it('keeps earlier notes, and starts again when switched back on', () => {
+    const model = makeModel();
+    addSong(model);
+    model.dispatch({ type: 'jump', itemIndex: 1, sectionIndex: 0 });
+    model.dispatch({ type: 'settings/licence', on: false });
+    expect(model.licenceReport('2026-12-01', '2026-12-31')).toHaveLength(1);
+    model.dispatch({ type: 'settings/licence', on: true });
+    model.dispatch({ type: 'settings/credit', show: true });
+    expect(model.projectorView()).toMatchObject({ credit: 'A. Writer \u00b7 2020 Invented Music \u00b7 CCLI Song #1234567' });
+  });
+
+  it('is remembered between runs, and an older library without the setting keeps the tools on', () => {
+    const store = new MemoryPersistence();
+    const model = makeModel(store);
+    model.dispatch({ type: 'settings/licence', on: false });
+    model.flush();
+    expect(makeModel(store).appSettings().licenceTools).toBe(false);
+  });
+
+  it('an older saved library without the setting keeps the tools on', () => {
+    const deps = { newToken: () => 'generated-token', newId: () => 'migrated-id', today: () => '2026-12-06' };
+    const loaded = parseStoredData({ songs: [], services: [], settings: {} }, deps);
+    expect(loaded?.settings.licenceTools).toBe(true);
+    expect(parseStoredData({ songs: [], services: [], settings: { licenceTools: false } }, deps)?.settings.licenceTools).toBe(false);
   });
 });

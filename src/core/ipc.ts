@@ -107,6 +107,8 @@ export type AppAction =
   | { readonly type: 'settings/chords'; readonly show: boolean }
   /** Show a small credit line (writer, copyright, CCLI number) on the first slide of each song. */
   | { readonly type: 'settings/credit'; readonly show: boolean }
+  /** Switch the CCLI and licence tools on or off for this church. */
+  | { readonly type: 'settings/licence'; readonly on: boolean }
   | { readonly type: 'setlist/add'; readonly songId: string }
   | { readonly type: 'setlist/remove'; readonly itemId: string }
   | { readonly type: 'setlist/move'; readonly itemId: string; readonly delta: -1 | 1 }

@@ -49,6 +49,8 @@ export interface StoredSettings {
   readonly xaltLink: string | null;
   /** Show a small credit line on the first slide of each song. */
   readonly showCredit: boolean;
+  /** Off for a church that does not use CCLI: hides the licence tools and stops noting songs shown. */
+  readonly licenceTools: boolean;
   /** Songs shown, one entry per song per day, for the licence report. */
   readonly usage: readonly UsageEntry[];
 }
@@ -327,6 +329,7 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
       audioDevice: parseAudioDevice(st.audioDevice),
       xaltLink: typeof st.xaltLink === 'string' && checkLink(st.xaltLink).ok ? st.xaltLink : null,
       showCredit: st.showCredit === true,
+      licenceTools: st.licenceTools !== false,
       usage: parseUsage(st.usage)
     }
   };

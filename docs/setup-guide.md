@@ -33,6 +33,7 @@ To run from the project folder instead: open PowerShell there, run `npm install`
 - **Writer, CCLI number and copyright:** in the song editor (Edit song) fill in the three boxes above the lyrics. Songs from Xalt arrive with the writer and CCLI number already filled in.
 
 ### Licence report and credit line
+- **No CCLI?** Untick **My church uses CCLI** in File, Appearance. The Licence report, the CCLI number and copyright boxes in the song editor, and the credit line are then hidden, and songs shown are no longer noted. Writers can still be added. Earlier notes and your songs are kept, and ticking it again brings everything back.
 - **File, Licence report** lists the songs shown in a period (this month, last 3 months, this year, or your own dates), with the writer, CCLI number, days shown and last shown. **Copy list** pastes into a spreadsheet or the CCLI form. **Save as CSV** makes a file. Songs with no CCLI number are marked so you can fill them in.
 - A song is noted the first time it goes live on a day. Blank, Logo, Clear and Share do not count. It cannot send anything to CCLI for you, and only songs shown since this version was installed are listed.
 - In the same window, tick **Show the writer, copyright and CCLI number in small print on the first slide of each song** to put a credit line on the screen.

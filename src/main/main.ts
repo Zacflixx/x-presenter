@@ -134,7 +134,7 @@ let menuKey = '';
 
 /** Rebuilds the menu bar when something it shows has changed (screens, undo and redo, open windows). */
 function updateMenu(snap: AppSnapshot): void {
-  const key = JSON.stringify([snap.displays.map((d) => d.id), snap.projector.open, snap.stage.open, snap.canUndo, snap.canRedo, snap.settings.showChords]);
+  const key = JSON.stringify([snap.displays.map((d) => d.id), snap.projector.open, snap.stage.open, snap.canUndo, snap.canRedo, snap.settings.showChords, snap.settings.licenceTools]);
   if (key === menuKey) return;
   menuKey = key;
   Menu.setApplicationMenu(
@@ -145,6 +145,7 @@ function updateMenu(snap: AppSnapshot): void {
       canUndo: snap.canUndo,
       canRedo: snap.canRedo,
       showChords: snap.settings.showChords,
+      licenceTools: snap.settings.licenceTools,
       operator: () => operator,
       send: sendMenu,
       act: handleAction,

@@ -488,6 +488,8 @@ export interface AppSettings {
   readonly xaltLink: string | null;
   /** Show a small credit line on the first slide of each song. */
   readonly showCredit: boolean;
+  /** The church uses CCLI (or another song licence): shows the licence report, the CCLI and copyright boxes and the credit line. */
+  readonly licenceTools: boolean;
 }
 
 export interface AppSnapshot {

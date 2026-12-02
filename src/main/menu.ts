@@ -10,6 +10,8 @@ export interface MenuContext {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly showChords: boolean;
+  /** False for a church that does not use CCLI: the Licence report item is left out. */
+  readonly licenceTools: boolean;
   readonly operator: () => BrowserWindow | null;
   /** Ask the operator window to do something only it can do, such as open a dialog. */
   readonly send: (command: MenuCommand) => void;
@@ -46,7 +48,7 @@ export function buildMenu(ctx: MenuContext): Menu {
         { label: 'Import songs...', accelerator: 'CmdOrCtrl+O', click: () => ctx.send('import-songs') },
         { label: 'Xalt setlist...', click: () => ctx.send('import-xalt') },
         { label: 'Song library...', click: () => ctx.send('open-library') },
-        { label: 'Licence report...', click: () => ctx.send('open-licence') },
+        ...(ctx.licenceTools ? [{ label: 'Licence report...', click: () => ctx.send('open-licence') }] : []),
         { type: 'separator' },
         { label: 'Services...', click: () => ctx.send('open-services') },
         { label: 'Appearance...', click: () => ctx.send('open-appearance') },

@@ -211,6 +211,7 @@ export class AppModel {
         audioDevice: null,
         xaltLink: null,
         showCredit: false,
+        licenceTools: true,
         usage: []
       };
       const sample = this.putSong(deps.newId(), 'Amazing Grace', SAMPLE_SOURCE);
@@ -271,7 +272,7 @@ export class AppModel {
       message: message?.text ?? null,
       share: this.share ? { name: this.share.name, audio: this.share.audio } : null,
       prop: activeProp ? propViewOf(activeProp) : null,
-      showCredit: this.settings.showCredit
+      showCredit: this.settings.showCredit && this.settings.licenceTools
     };
   }
 
@@ -285,7 +286,8 @@ export class AppModel {
       props: this.settings.props,
       audioDevice: this.settings.audioDevice,
       xaltLink: this.settings.xaltLink === null ? null : maskLink(this.settings.xaltLink),
-      showCredit: this.settings.showCredit
+      showCredit: this.settings.showCredit,
+      licenceTools: this.settings.licenceTools
     };
   }
 
@@ -596,6 +598,10 @@ export class AppModel {
         break;
       case 'settings/credit':
         this.settings = { ...this.settings, showCredit: action.show === true };
+        this.saveNow();
+        break;
+      case 'settings/licence':
+        this.settings = { ...this.settings, licenceTools: action.on === true };
         this.saveNow();
         break;
       case 'audio/play': {
@@ -1050,7 +1056,7 @@ export class AppModel {
    * counts: Blank, Logo, Clear and Share do not.
    */
   private recordUsage(): void {
-    if (this.presenter.mode !== 'live') return;
+    if (!this.settings.licenceTools || this.presenter.mode !== 'live') return;
     const item = this.items()[this.presenter.cursor.itemIndex];
     if (!item || item.kind !== 'song') return;
     const song = this.songs.get(item.songId);
