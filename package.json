@@ -1,0 +1,13 @@
+{
+  "name": "x-presenter",
+  "version": "0.0.1",
+  "private": true,
+  "description": "X-Presenter: church lyric and slide projector (prototype)",
+  "main": "prototype/main.js",
+  "scripts": {
+    "dev": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

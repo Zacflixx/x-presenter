@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>X-Presenter operator</title>
+<style>
+  body { margin: 0; padding: 20px; background: #111; color: #fff; font-family: "Segoe UI", Arial, sans-serif; font-size: 18px; }
+  h1 { font-size: 22px; margin: 0 0 14px; }
+  .row { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  button, select { font-size: 18px; padding: 10px 16px; border-radius: 6px; border: 2px solid #fff; background: #222; color: #fff; }
+  button:focus-visible, select:focus-visible { outline: 3px solid #ffd600; outline-offset: 2px; }
+  .panes { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  .pane { border: 2px solid #888; border-radius: 8px; padding: 14px; min-height: 220px; }
+  .pane h2 { margin: 0 0 8px; font-size: 16px; color: #ffd600; }
+  .pane pre { margin: 0; font: inherit; white-space: pre-wrap; }
+  #current pre { font-size: 28px; font-weight: 700; }
+  #status { color: #9f9; }
+</style>
+</head>
+<body>
+<h1>X-Presenter prototype - Amazing Grace (public domain)</h1>
+<div class="row">
+  <label for="display">Projector screen:</label>
+  <select id="display"></select>
+  <button id="open">Open projector</button>
+  <button id="close">Close projector</button>
+  <span id="status">Projector closed</span>
+</div>
+<div class="row">
+  <button id="prev">Previous (Left)</button>
+  <button id="next">Next (Right)</button>
+  <button id="blank">Blank (B)</button>
+  <span id="pos"></span>
+</div>
+<div class="panes">
+  <div class="pane" id="current"><h2>Now showing</h2><pre></pre></div>
+  <div class="pane" id="next-pane"><h2>Next</h2><pre></pre></div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const sel = $('display');
+  const fmt = (s) => (s ? s.label + '\n\n' + s.lines.join('\n') : '(end of song)');
+
+  window.xp.on('displays', (list) => {
+    const keep = sel.value;
+    sel.innerHTML = '';
+    // Default to the first non-primary screen if there is one.
+    const preferred = list.find((d) => !d.primary) || list[0];
+    list.forEach((d) => {
+      const o = document.createElement('option');
+      o.value = d.id; o.textContent = d.label; sel.appendChild(o);
+    });
+    sel.value = list.some((d) => String(d.id) === keep) ? keep : preferred.id;
+  });
+
+  window.xp.on('state', (s) => {
+    $('current').querySelector('pre').textContent = fmt(s.current) + (s.blank ? '\n\n[BLANK]' : '');
+    $('next-pane').querySelector('pre').textContent = fmt(s.next);
+    $('pos').textContent = 'Section ' + (s.index + 1) + ' of ' + s.total + (s.blank ? ' - BLANK' : '');
+    $('status').textContent = s.projectorOpen ? 'Projector open' : 'Projector closed';
+  });
+
+  $('open').onclick = () => window.xp.openProjector(Number(sel.value));
+  $('close').onclick = () => window.xp.send('close-projector');
+  $('next').onclick = () => window.xp.send('next');
+  $('prev').onclick = () => window.xp.send('prev');
+  $('blank').onclick = () => window.xp.send('blank');
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'SELECT') return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); window.xp.send('next'); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); window.xp.send('prev'); }
+    else if (e.key === 'b' || e.key === 'B') window.xp.send('blank');
+  });
+</script>
+</body>
+</html>
