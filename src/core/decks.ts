@@ -1,5 +1,6 @@
+import { isPictureName } from './media';
 import { splitProse } from './prose';
-import type { ItemDraft, Section, SetlistItem, Slide, Song, Welcome } from './types';
+import type { ImportedSlide, ItemDraft, Section, SetlistItem, Slide, Song, Welcome } from './types';
 
 export const DEFAULT_WELCOME: Welcome = { text: 'Welcome', image: null };
 export const DEFAULT_CLOSING = 'Thank you for joining us.\nGo in peace.';
@@ -28,6 +29,30 @@ function proseSlides(text: string): Slide[] {
   return splitProse(text).map((chunk) => ({ lines: [chunk] }));
 }
 
+export const MAX_IMPORTED_SLIDES = 200;
+const MAX_IMPORTED_LINES = 12;
+
+/** Checks the slides of an imported presentation: a sensible number, short lines, and only our own picture names. */
+export function cleanImportedSlides(raw: unknown): ImportedSlide[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ImportedSlide[] = [];
+  for (const entry of (raw as unknown[]).slice(0, MAX_IMPORTED_SLIDES)) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const e = entry as Record<string, unknown>;
+    const lines = Array.isArray(e['lines'])
+      ? (e['lines'] as unknown[])
+          .filter((l): l is string => typeof l === 'string')
+          .map((l) => l.trim().slice(0, 300))
+          .filter((l) => l !== '')
+          .slice(0, MAX_IMPORTED_LINES)
+      : [];
+    const image = typeof e['image'] === 'string' && isPictureName(e['image']) ? e['image'] : null;
+    if (lines.length === 0 && image === null) continue;
+    out.push({ lines, image, fill: image !== null && e['fill'] === true });
+  }
+  return out;
+}
+
 export function clampMinutes(minutes: number): number {
   return Number.isFinite(minutes) ? Math.min(180, Math.max(1, Math.round(minutes))) : DEFAULT_COUNTDOWN_MINUTES;
 }
@@ -45,6 +70,8 @@ export function draftOf(item: SetlistItem): ItemDraft | null {
       return { kind: 'closing', text: item.text };
     case 'countdown':
       return { kind: 'countdown', title: item.title, minutes: item.minutes };
+    case 'slides':
+      return { kind: 'slides', title: item.title, slides: item.slides };
     case 'song':
       return null;
   }
@@ -63,6 +90,8 @@ export function itemTitle(item: SetlistItem): string {
       return 'Closing';
     case 'countdown':
       return 'Countdown';
+    case 'slides':
+      return item.title.trim() || 'Slides';
     case 'song':
       return 'Song';
   }
@@ -215,6 +244,21 @@ export function deckOf(
         ],
         ...bg
       };
+    case 'slides':
+      return {
+        ...base,
+        title: itemTitle(item),
+        itemKind: 'slides',
+        // One section, so Next and Previous simply walk through the imported slides.
+        sections: compact([
+          section(
+            0,
+            'Slides',
+            item.slides.map((s): Slide => ({ lines: s.lines, image: s.image, ...(s.fill ? { fill: true } : {}) }))
+          )
+        ]),
+        ...bg
+      };
   }
 }
 
@@ -231,5 +275,7 @@ export function itemFromDraft(id: string, draft: ItemDraft): SetlistItem {
       return { id, kind: 'closing', text: draft.text.slice(0, 2000) };
     case 'countdown':
       return { id, kind: 'countdown', title: draft.title.trim().slice(0, 120), minutes: clampMinutes(draft.minutes) };
+    case 'slides':
+      return { id, kind: 'slides', title: draft.title.trim().slice(0, 120), slides: cleanImportedSlides(draft.slides) };
   }
 }

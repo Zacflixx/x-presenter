@@ -51,6 +51,14 @@ Dragging, duplicating or removing slides in a service gives that song its own or
 3. Drag items to reorder, or Alt + arrow keys.
 4. Everything is saved on the computer and works with no internet.
 
+### Slides from PowerPoint, Canva and others
+**File, Import slides (PowerPoint, pictures)** (or Browser, Announcements) adds a set of slides to the service:
+- **A PowerPoint file (.pptx).** Google Slides (File, Download, PowerPoint), Keynote (File, Export To, PowerPoint) and Canva (Share, Download, PPTX) all make one. X-Presenter brings in the words and the pictures, slide by slide. A slide that is one big picture fills the screen. This is a text-and-pictures import, not a copy of the design: fonts, colours, shapes, animations and videos are not carried over.
+- **Pictures.** Choose several PNG or JPG files (Canva: Share, Download, PNG; Google Slides: Download as PNG or JPEG for each slide; or export PDF pages as pictures). Each becomes a full-screen slide, in file-name order.
+- Move through them with Space or the arrow keys like anything else. Double-click a slide to rename the item. To change the slides, change them in PowerPoint or Canva and import again.
+- **Showing the real thing instead:** Share (Share tab in the media bin) shows any open window on the projector, including a PowerPoint slideshow, Canva present mode or Google Slides in a browser, with animations and video, as long as it is open on this computer.
+- **Not supported yet:** PDF files directly (export the pages as pictures), the older .ppt format (save as .pptx), and live links to Canva or Google Slides.
+
 ## 6. Bring the setlist in from Xalt
 
 **Easiest: sign in once.** File, Xalt setlist, then **Sign in with Xalt**. A code appears and a Xalt page opens in your browser. Sign in there if asked, check the code matches, and press **Allow**. X-Presenter then lists all your services (60 days back to 120 ahead) and your church song library.

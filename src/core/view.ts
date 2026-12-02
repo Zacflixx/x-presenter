@@ -92,6 +92,7 @@ function frameToLyrics(
     slideCount: section.slides.length,
     songSlideNumber: songSlideIndex(song, frame.sectionIndex, frame.slideIndex) + 1,
     songSlideCount: slideTotal(song),
+    ...(slide.fill ? { fill: true } : {}),
     credit:
       extras.showCredit === true && item?.kind === 'song' && songSlideIndex(song, frame.sectionIndex, frame.slideIndex) === 0
         ? creditLine({ author: song.author, ccli: song.ccli ?? null, copyright: song.copyright ?? null })
@@ -187,6 +188,7 @@ function overview(
         kind: section.kind,
         lines: linesOf(slide, item, extras),
         raw: item.kind === 'song' && slide.src ? slide.src.map((i) => sourceLines[i] ?? '').join('\n') : null,
+        ...(slide.fill ? { fill: true } : {}),
         image: slide.image ?? null,
         style: styleOf(song, extras),
         current: current !== undefined && sameFrame(here, current),

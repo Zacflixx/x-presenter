@@ -36,6 +36,8 @@ export interface Slide {
   readonly timer?: boolean;
   /** The lines of the song's text this slide came from, when they can be edited. */
   readonly src?: readonly number[];
+  /** The picture fills the whole screen instead of sitting above the words. */
+  readonly fill?: boolean;
 }
 
 export interface Section {
@@ -150,7 +152,16 @@ export interface Welcome {
 
 // ---- Songs and other service items ----
 
-export type ItemKind = 'song' | 'notice' | 'reading' | 'welcome' | 'closing' | 'countdown';
+export type ItemKind = 'song' | 'notice' | 'reading' | 'welcome' | 'closing' | 'countdown' | 'slides';
+
+/** One slide of an imported presentation (PowerPoint, or pictures from Canva and others). */
+export interface ImportedSlide {
+  readonly lines: readonly string[];
+  /** A picture in the media folder, or null. */
+  readonly image: string | null;
+  /** True: the picture fills the whole screen. False: it sits above the words. */
+  readonly fill: boolean;
+}
 
 /** A picture in the media library (imported by the user). */
 export interface MediaEntry {
@@ -248,6 +259,7 @@ export type SetlistItem = SetlistItemBase &
     | { readonly kind: 'reading'; readonly reference: string; readonly text: string }
     | { readonly kind: 'welcome' }
     | { readonly kind: 'closing'; readonly text: string }
+    | { readonly kind: 'slides'; readonly title: string; readonly slides: readonly ImportedSlide[] }
   );
 
 /** The content part of a non-song item, as typed in the editor. */
@@ -256,7 +268,8 @@ export type ItemDraft =
   | { readonly kind: 'reading'; readonly reference: string; readonly text: string }
   | { readonly kind: 'welcome' }
   | { readonly kind: 'closing'; readonly text: string }
-  | { readonly kind: 'countdown'; readonly title: string; readonly minutes: number };
+  | { readonly kind: 'countdown'; readonly title: string; readonly minutes: number }
+  | { readonly kind: 'slides'; readonly title: string; readonly slides: readonly ImportedSlide[] };
 
 /** Finds the slides for a setlist item, or undefined if its song was deleted. */
 export type SongLookup = (item: SetlistItem) => Song | undefined;
@@ -280,6 +293,8 @@ export interface LyricsView {
   readonly songSlideCount: number;
   /** A small credit line (writer, copyright, CCLI number) for the first slide of a song, when switched on. */
   readonly credit?: string | null;
+  /** The picture fills the whole screen (an imported picture slide). */
+  readonly fill?: boolean;
 }
 
 export type SlideView =
@@ -370,6 +385,7 @@ export interface GridSlide {
   readonly lines: readonly string[];
   /** The slide's words as written in the song (chords included), for editing. Null when it cannot be edited here. */
   readonly raw?: string | null;
+  readonly fill?: boolean;
   readonly image: string | null;
   readonly style: StageStyle;
   readonly current: boolean;

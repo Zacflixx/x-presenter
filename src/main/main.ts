@@ -22,12 +22,14 @@ import { AUDIO_EXTENSIONS, isMediaName, VIDEO_EXTENSIONS } from '../core/media';
 import type { PresenterCommand } from '../core/presenter';
 import { buildRemoteUrl, pickLanAddress } from '../core/remote';
 import { todayIso } from '../core/services';
-import type { AppSnapshot, DisplayInfo, MediaRef, RemoteInfo } from '../core/types';
+import type { AppSnapshot, DisplayInfo, ImportedSlide, MediaRef, RemoteInfo } from '../core/types';
 import { AudioHost } from './audioHost';
 import { FollowHost } from './followHost';
 import { findPassage } from './bible';
 import { installShareHandler, listShareSources, webContentsOfFrame } from './share';
-import { importAudio, importImage, importVideo, MEDIA_EXTENSIONS } from './media';
+import { importAudio, importImage, importImageBuffer, importVideo, MEDIA_EXTENSIONS } from './media';
+import { readPptx } from './pptx';
+import { slidesFromPptx } from './pptxImport';
 import { buildMenu } from './menu';
 import { AppModel } from './model';
 import { lockDown, OutputWindow } from './outputWindow';
@@ -281,6 +283,58 @@ async function importFiles(): Promise<number> {
   return added;
 }
 
+const MAX_PPTX_BYTES = 100 * 1024 * 1024;
+const MAX_PICTURE_SLIDES = 100;
+
+/**
+ * Adds a PowerPoint file (also Google Slides, Keynote or Canva exported as .pptx) or a set of pictures (Canva or
+ * anything else exported as PNG or JPG) to the service as one item of slides. The message says what happened.
+ */
+async function importSlides(): Promise<void> {
+  const paths = await chooseFiles(
+    pickerOptions('Import slides', ['openFile', 'multiSelections'], [{ name: 'PowerPoint (.pptx) or pictures', extensions: ['pptx', ...MEDIA_EXTENSIONS] }])
+  );
+  if (paths.length === 0) return;
+  const pptx = paths.find((p) => extname(p).toLowerCase() === '.pptx');
+  try {
+    if (pptx) {
+      if ((await stat(pptx)).size > MAX_PPTX_BYTES) throw new Error('That file is too large (over 100 MB).');
+      const read = readPptx(await readFile(pptx));
+      if (!read.ok) throw new Error(read.message);
+      const made = slidesFromPptx(read.deck, (data) => importImageBuffer(data, mediaDir));
+      if (made.slides.length === 0) throw new Error('There was nothing to show in that file: no words or usable pictures.');
+      const title = basename(pptx, extname(pptx)).slice(0, 120) || 'Slides';
+      const problem = model.dispatch({ type: 'item/add', draft: { kind: 'slides', title, slides: made.slides }, background: null });
+      if (problem) throw new Error(problem);
+      const notes = [
+        made.empty > 0 ? `${made.empty} empty ${made.empty === 1 ? 'slide was' : 'slides were'} left out` : null,
+        made.pictureProblems > 0 ? `${made.pictureProblems} ${made.pictureProblems === 1 ? 'picture' : 'pictures'} could not be used` : null,
+        paths.length > 1 ? 'only the PowerPoint file was used' : null
+      ].filter((n): n is string => n !== null);
+      notice = `Added "${title}": ${made.slides.length} ${made.slides.length === 1 ? 'slide' : 'slides'}.${notes.length > 0 ? ` ${notes.join('; ')}.` : ''}`;
+    } else {
+      const names = [...paths].sort((a, b) => basename(a).localeCompare(basename(b), 'en', { numeric: true })).slice(0, MAX_PICTURE_SLIDES);
+      const slides: ImportedSlide[] = [];
+      let skipped = 0;
+      for (const path of names) {
+        try {
+          slides.push({ lines: [], image: importImage(path, mediaDir).file, fill: true });
+        } catch {
+          skipped++;
+        }
+      }
+      if (slides.length === 0) throw new Error('None of those pictures could be used.');
+      const title = slides.length === 1 ? basename(names[0] ?? '', extname(names[0] ?? '')).slice(0, 120) || 'Picture' : `Pictures (${slides.length})`;
+      const problem = model.dispatch({ type: 'item/add', draft: { kind: 'slides', title, slides }, background: null });
+      if (problem) throw new Error(problem);
+      notice = `Added "${title}": ${slides.length} full-screen ${slides.length === 1 ? 'picture' : 'pictures'}.${skipped > 0 ? ` ${skipped} could not be used.` : ''}${paths.length > MAX_PICTURE_SLIDES ? ` Only the first ${MAX_PICTURE_SLIDES} were added.` : ''}`;
+    }
+  } catch (error) {
+    notice = error instanceof Error ? error.message : 'Those slides could not be imported.';
+  }
+  pushAll();
+}
+
 async function pickImage(): Promise<MediaRef | null> {
   const paths = await chooseFiles(
     pickerOptions('Choose a picture', ['openFile'], [{ name: 'Pictures', extensions: MEDIA_EXTENSIONS }])
@@ -344,6 +398,7 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.getItem, (_e, id: unknown) => (typeof id === 'string' ? model.getItem(id) : null));
   ipcMain.handle(CHANNELS.importFiles, () => importFiles());
   ipcMain.handle(CHANNELS.pickImage, () => pickImage());
+  ipcMain.handle(CHANNELS.importSlides, () => importSlides());
   ipcMain.handle(CHANNELS.pickVideo, () => pickVideo());
   ipcMain.handle(CHANNELS.pickAudio, () => pickAudio());
   ipcMain.handle(CHANNELS.audioDevices, () => audioHost.devices());

@@ -48,6 +48,26 @@ export function importImage(sourcePath: string, mediaDir: string): MediaRef {
   return { kind: 'image', file, name: basename(sourcePath, extname(sourcePath)).slice(0, 60) || 'Picture', maxLuminance: brightestArea(image) };
 }
 
+/**
+ * Stores a picture that was read out of another file (a PowerPoint slide's picture) in the media folder, shrunk to at most
+ * 1920 x 1080. Returns its file name, or null when it cannot be used (for example vector graphics).
+ */
+export function importImageBuffer(data: Buffer, mediaDir: string): string | null {
+  if (data.length === 0 || data.length > MAX_BYTES) return null;
+  let image = nativeImage.createFromBuffer(data);
+  if (image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  if (width > MAX_WIDTH || height > MAX_HEIGHT) {
+    const scale = Math.min(MAX_WIDTH / width, MAX_HEIGHT / height);
+    image = image.resize({ width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), quality: 'best' });
+  }
+  const isPng = data.length > 8 && data.readUInt32BE(0) === 0x89504e47;
+  const file = `${randomUUID()}.${isPng ? 'png' : 'jpg'}`;
+  mkdirSync(mediaDir, { recursive: true });
+  writeFileSync(join(mediaDir, file), isPng ? image.toPNG() : image.toJPEG(88));
+  return file;
+}
+
 /** Luminance (0 to 1) of the brightest cell when the picture is reduced to 16 x 16. */
 function brightestArea(image: Electron.NativeImage): number {
   const small = image.resize({ width: SAMPLE, height: SAMPLE, quality: 'good' });

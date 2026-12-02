@@ -27,7 +27,8 @@ const KIND_ICON: Record<ItemKind, IconName> = {
   reading: 'book',
   welcome: 'home',
   closing: 'heart',
-  countdown: 'clock'
+  countdown: 'clock',
+  slides: 'image'
 };
 
 function prettyDate(iso: string): string {
@@ -197,6 +198,11 @@ export function BrowserPanel({
                 </button>
               </li>
             ))}
+            <li className="trow leaf">
+              <button type="button" className="linkish" onClick={() => void window.xp.importSlides()} title="A PowerPoint (.pptx) file, or pictures exported from Canva, Google Slides or anything else">
+                <Icon name="image" size={14} /> Import slides (PowerPoint, pictures)...
+              </button>
+            </li>
           </Folder>
 
           <li role="none">

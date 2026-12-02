@@ -31,6 +31,7 @@ export const CHANNELS = {
   getSong: 'xp:get-song',
   getItem: 'xp:get-item',
   importFiles: 'xp:import-files',
+  importSlides: 'xp:import-slides',
   pickImage: 'xp:pick-image',
   pickVideo: 'xp:pick-video',
   openOutput: 'xp:open-output',
@@ -69,6 +70,7 @@ export const CHANNELS = {
 
 /** Commands the native menu sends to the operator window (things only the window can do, such as opening a dialog). */
 export type MenuCommand =
+  | 'import-slides'
   | 'open-licence'
   | 'new-song'
   | 'import-songs'
@@ -206,6 +208,8 @@ export interface XPApi {
   getItem(itemId: string): Promise<SetlistItem | null>;
   /** Opens a file picker and imports the chosen files. Resolves with how many songs were added. */
   importFiles(): Promise<number>;
+  /** Asks for a PowerPoint (.pptx) file or some pictures and adds them to the service as slides. The result is shown as a message. */
+  importSlides(): Promise<void>;
   /** Opens a picture picker and copies the picture into the app. Null if cancelled or unreadable. */
   pickImage(): Promise<MediaRef | null>;
   /** Opens a video picker, copies the video into the app and checks it plays. Null if cancelled or unusable. */

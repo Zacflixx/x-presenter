@@ -23,7 +23,7 @@ Songs and ChordPro, OpenLP and FreeShow importers, Bible reading (World English 
 
 ### Content
 - **More Bible translations and Bible import** (EasyWorship quick access to several; OpenLP imports CSV and Zefania). We only have the World English Bible.
-- **PowerPoint, Keynote and PDF slides** (OpenLP, EasyWorship).
+- **PowerPoint, Keynote and PDF slides** (OpenLP, EasyWorship). **Partly built:** .pptx import of words and pictures (so Google Slides, Keynote and Canva exports work), pictures as full-screen slides, and Share for a live slideshow window. Still missing: PDF directly, and the design (fonts, shapes, animation, embedded video).
 - **Slide editor and themes**: text boxes, shapes, images, templates, per-song themes (ProPresenter, FreeShow, EasyWorship).
 - **Song licence reporting** and **SongSelect import**: OpenLP downloads from SongSelect; the full CCLI reporting detail was not confirmed in these results.
 - **Multiple languages or translations on one slide** (my own knowledge, not from the pages above).

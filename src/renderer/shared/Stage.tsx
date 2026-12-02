@@ -66,6 +66,7 @@ function Frame({
   prop,
   animate,
   credit = null,
+  fillImage = null,
   children
 }: {
   style: StageStyle;
@@ -73,6 +74,8 @@ function Frame({
   prop: PropView | null;
   animate: boolean;
   credit?: string | null;
+  /** A picture that fills the whole screen (an imported picture slide). */
+  fillImage?: string | null;
   children?: React.ReactNode;
 }): React.JSX.Element {
   const dark = style.textColor !== '#ffffff';
@@ -82,6 +85,7 @@ function Frame({
       style={{ background: style.base, color: style.textColor, ['--stage-shadow' as string]: dark ? 'none' : '0 2px 12px rgba(0, 0, 0, 0.35)' }}
     >
       <Backdrop style={style} playVideo={animate} />
+      {fillImage ? <img className="stage-fill" src={mediaUrl(fillImage)} alt="" /> : null}
       <div className="stage-content">{children}</div>
       {prop ? <PropBox prop={prop} /> : null}
       {credit ? <div className="stage-credit">{credit}</div> : null}
@@ -143,6 +147,9 @@ export function Stage({ view, onFit, animate = false }: StageProps): React.JSX.E
         <TextWithPicture lines={view.lines} image={view.image} onFit={onFit} logo />
       </Frame>
     );
+  }
+  if (view.fill === true && view.image) {
+    return <Frame style={view.style} message={view.message} prop={view.prop} animate={animate} fillImage={view.image} />;
   }
   return (
     <Frame style={view.style} message={view.message} prop={view.prop} animate={animate} credit={view.credit ?? null}>

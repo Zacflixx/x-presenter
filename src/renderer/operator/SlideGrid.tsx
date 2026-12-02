@@ -19,6 +19,8 @@ interface ThumbProps {
   readonly style: StageStyle;
   readonly lines: readonly string[];
   readonly image: string | null;
+  /** The picture fills the whole slide (an imported picture slide). */
+  readonly fill?: boolean;
   readonly kind: SectionKind | 'announcement';
   readonly label: string;
   readonly number: number;
@@ -84,7 +86,7 @@ function SlideEditor({ initial, onSave, onCancel }: { initial: string; onSave: (
   );
 }
 
-function Thumb({ style, lines, image, kind, label, number, live, next, ariaLabel, onClick, onContext, onEditStart, edit, drag }: ThumbProps): React.JSX.Element {
+function Thumb({ style, lines, image, fill, kind, label, number, live, next, ariaLabel, onClick, onContext, onEditStart, edit, drag }: ThumbProps): React.JSX.Element {
   const dark = style.textColor !== '#ffffff';
   const className = `thumb${live ? ' live' : ''}${next ? ' next' : ''}${drag?.dragging ? ' dragging' : ''}${drag?.over ? ' drop' : ''}${edit ? ' editing' : ''}`;
   if (edit) {
@@ -144,8 +146,14 @@ function Thumb({ style, lines, image, kind, label, number, live, next, ariaLabel
         <Backdrop style={style} />
         {live ? <span className="live-dot corner" aria-hidden="true" /> : null}
         <span className="thumb-body">
-          {image ? <img className="thumb-img" src={mediaUrl(image)} alt="" /> : null}
-          <span className={dark ? 'thumb-text dark' : 'thumb-text'}>{lines.join('\n')}</span>
+          {image && fill ? (
+            <img className="thumb-fill" src={mediaUrl(image)} alt="" />
+          ) : (
+            <>
+              {image ? <img className="thumb-img" src={mediaUrl(image)} alt="" /> : null}
+              <span className={dark ? 'thumb-text dark' : 'thumb-text'}>{lines.join('\n')}</span>
+            </>
+          )}
         </span>
       </span>
       <span className="thumb-bar">
@@ -345,6 +353,7 @@ export function SlideGrid({ view, dispatch, onEdit, onEditItem, onReflow }: Slid
                 style={s.style}
                 lines={s.lines}
                 image={s.image}
+                fill={s.fill === true}
                 kind={song.itemKind === 'song' ? s.kind : 'announcement'}
                 label={s.sectionLabel}
                 number={s.index + 1}

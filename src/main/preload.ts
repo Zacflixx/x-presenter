@@ -22,6 +22,7 @@ const api: XPApi = {
   getSong: (id) => ipcRenderer.invoke(CHANNELS.getSong, id) as Promise<EditableSong | null>,
   getItem: (itemId) => ipcRenderer.invoke(CHANNELS.getItem, itemId) as Promise<SetlistItem | null>,
   importFiles: () => ipcRenderer.invoke(CHANNELS.importFiles) as Promise<number>,
+  importSlides: () => ipcRenderer.invoke(CHANNELS.importSlides) as Promise<void>,
   pickImage: () => ipcRenderer.invoke(CHANNELS.pickImage) as Promise<MediaRef | null>,
   pickVideo: () => ipcRenderer.invoke(CHANNELS.pickVideo) as Promise<MediaRef | null>,
   openOutput: (name: OutputName, displayId) => ipcRenderer.send(CHANNELS.openOutput, name, displayId),

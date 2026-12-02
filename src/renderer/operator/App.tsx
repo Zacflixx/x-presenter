@@ -137,6 +137,9 @@ export function App(): React.JSX.Element {
         case 'import-songs':
           void window.xp.importFiles();
           break;
+        case 'import-slides':
+          void window.xp.importSlides();
+          break;
         case 'open-library':
           setLibraryOpen(true);
           break;

@@ -17,7 +17,7 @@ interface ItemEditorProps {
   readonly onEditSong: (songId: string) => void;
 }
 
-const TITLES = { notice: 'Notice', reading: 'Reading', welcome: 'Welcome slide', closing: 'Closing', countdown: 'Countdown' } as const;
+const TITLES = { notice: 'Notice', reading: 'Reading', welcome: 'Welcome slide', closing: 'Closing', countdown: 'Countdown', slides: 'Imported slides' } as const;
 
 function startDraft(target: ItemEditorTarget): ItemDraft | null {
   if (target.mode === 'add') return target.draft;
@@ -33,6 +33,8 @@ function startDraft(target: ItemEditorTarget): ItemDraft | null {
       return { kind: 'closing', text: item.text };
     case 'countdown':
       return { kind: 'countdown', title: item.title, minutes: item.minutes };
+    case 'slides':
+      return { kind: 'slides', title: item.title, slides: item.slides };
     case 'song':
       return null;
   }
@@ -49,6 +51,7 @@ export function ItemEditor({ target, defaultBackground, dispatch, onClose, onEdi
     (draft.kind === 'notice' && (draft.title.trim() !== '' || draft.body.trim() !== '')) ||
     (draft.kind === 'reading' && (draft.reference.trim() !== '' || draft.text.trim() !== '')) ||
     draft.kind === 'welcome' ||
+    draft.kind === 'slides' ||
     draft.kind === 'countdown' ||
     draft.kind === 'closing';
 
@@ -113,6 +116,16 @@ export function ItemEditor({ target, defaultBackground, dispatch, onClose, onEdi
 
       {draft?.kind === 'welcome' ? (
         <p className="muted2">This slide shows the welcome text and picture from Appearance.</p>
+      ) : null}
+
+      {draft?.kind === 'slides' ? (
+        <>
+          <label className="field">
+            <span>Name in the setlist</span>
+            <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={120} placeholder="Slides" />
+          </label>
+          <p className="muted2">{draft.slides.length} {draft.slides.length === 1 ? 'slide' : 'slides'} imported. To change the slides themselves, edit them in PowerPoint or Canva and import again.</p>
+        </>
       ) : null}
 
       {kind === 'song' && target.mode === 'edit' && target.item.kind === 'song' ? (

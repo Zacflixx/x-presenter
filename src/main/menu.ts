@@ -46,6 +46,7 @@ export function buildMenu(ctx: MenuContext): Menu {
       submenu: [
         { label: 'New song...', accelerator: 'CmdOrCtrl+N', click: () => ctx.send('new-song') },
         { label: 'Import songs...', accelerator: 'CmdOrCtrl+O', click: () => ctx.send('import-songs') },
+        { label: 'Import slides (PowerPoint, pictures)...', click: () => ctx.send('import-slides') },
         { label: 'Xalt setlist...', click: () => ctx.send('import-xalt') },
         { label: 'Song library...', click: () => ctx.send('open-library') },
         ...(ctx.licenceTools ? [{ label: 'Licence report...', click: () => ctx.send('open-licence') }] : []),

@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DEFAULT_WELCOME } from '../core/decks';
+import { cleanImportedSlides, DEFAULT_WELCOME } from '../core/decks';
 import type { Cursor } from '../core/presenter';
 import { isAudioName, isMediaName, isPictureName, isVideoName } from '../core/media';
 import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
@@ -164,6 +164,10 @@ function parseItem(raw: unknown, songIds: ReadonlySet<string>): SetlistItem | nu
       return { ...common, kind: 'welcome' };
     case 'closing':
       return typeof raw.text === 'string' ? { ...common, kind: 'closing', text: raw.text.slice(0, 2000) } : null;
+    case 'slides': {
+      const slides = cleanImportedSlides(raw.slides);
+      return typeof raw.title === 'string' && slides.length > 0 ? { ...common, kind: 'slides', title: raw.title.slice(0, 120), slides } : null;
+    }
     case 'countdown':
       return typeof raw.title === 'string' && isNum(raw.minutes)
         ? { ...common, kind: 'countdown', title: raw.title.slice(0, 120), minutes: Math.min(180, Math.max(1, Math.round(raw.minutes))) }

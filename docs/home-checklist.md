@@ -30,6 +30,8 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] A short MP4 or WebM loop plays behind the words with no gap. Try a very bright one.
 
 ## Content
+- [ ] Import slides: a real PowerPoint file (try one from Google Slides and one from Canva). The words and pictures are right, in order. A slide that was a full picture fills the projector. Also try several PNGs from Canva: each is a full-screen slide.
+- [ ] Share a PowerPoint slideshow window or Canva present mode: it shows on the projector (see the Share steps).
 - [ ] Double-click a song slide, change a word, press Enter: it saves. Open the song in the library: the change is there. Esc cancels, clicking away saves.
 - [ ] Scripture: John 3:16, Psalm 46:1-3, 10-11, 1 Corinthians 13 add as readings and step through.
 - [ ] Import a real OpenLP (.xml) song and a FreeShow (.show) song: sections and order look right.
