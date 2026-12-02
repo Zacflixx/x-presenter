@@ -22,7 +22,7 @@
     "appId": "com.xaltteams.xpresenter",
     "productName": "X-Presenter",
     "directories": { "output": "release" },
-    "files": ["dist/**/*", "build/icon.png", "package.json"],
+    "files": ["dist/**/*", "build/icon.png", "resources/bible/web.json", "package.json"],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
       "icon": "build/icon.ico",

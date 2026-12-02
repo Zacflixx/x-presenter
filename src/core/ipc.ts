@@ -1,3 +1,4 @@
+import type { PassageResult } from './bible';
 import type { PresenterCommand } from './presenter';
 import type {
   AppSnapshot,
@@ -26,7 +27,8 @@ export const CHANNELS = {
   projectorView: 'xp:projector-view',
   getStageView: 'xp:get-stage-view',
   stageView: 'xp:stage-view',
-  menu: 'xp:menu'
+  menu: 'xp:menu',
+  bibleLookup: 'xp:bible-lookup'
 } as const;
 
 /** Commands the native menu sends to the operator window (things only the window can do, such as opening a dialog). */
@@ -45,7 +47,8 @@ export type MenuCommand =
   | 'add-reading'
   | 'add-welcome'
   | 'add-closing'
-  | 'add-countdown';
+  | 'add-countdown'
+  | 'add-scripture';
 
 /** The two extra windows. */
 export type OutputName = 'projector' | 'stage';
@@ -128,4 +131,6 @@ export interface XPApi {
   getStageView(): Promise<StageView>;
   onStageView(callback: (view: StageView) => void): () => void;
   onMenu(callback: (command: MenuCommand) => void): () => void;
+  /** Looks up a Bible passage such as "Psalm 46:1-3" in the bundled World English Bible. */
+  lookupBible(reference: string): Promise<PassageResult>;
 }

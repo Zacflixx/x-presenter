@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { RefObject } from 'react';
 import type { AppAction } from '../../core/ipc';
 import { BUILT_IN_BACKGROUNDS } from '../../core/style';
@@ -16,6 +16,7 @@ interface BrowserPanelProps {
   readonly onOpenLibrary: () => void;
   readonly onOpenServices: () => void;
   readonly onShowBackgrounds: () => void;
+  readonly onOpenScripture: () => void;
 }
 
 const KIND_ICON: Record<ItemKind, IconName> = {
@@ -69,7 +70,8 @@ export function BrowserPanel({
   onEditItem,
   onOpenLibrary,
   onOpenServices,
-  onShowBackgrounds
+  onShowBackgrounds,
+  onOpenScripture
 }: BrowserPanelProps): React.JSX.Element {
   const { operator, songs, services, currentServiceId, serviceTitle } = snapshot;
   const [query, setQuery] = useState('');
@@ -147,10 +149,14 @@ export function BrowserPanel({
             </li>
           </Folder>
 
-          <Folder label="Scripture" count="soon" open={open.scripture === true} onToggle={() => toggle('scripture')}>
-            <li className="trow muted2 static">Public-domain scripture is not available yet. Use a Reading item and paste the passage.</li>
-          </Folder>
-
+          <li role="none">
+            <button type="button" className="trow folder" onClick={onOpenScripture} title="Find a Bible passage and add it as a reading">
+              <Icon name="right" size={12} />
+              <Icon name="book" size={14} />
+              <span className="grow">Scripture</span>
+              <span className="count">WEB</span>
+            </button>
+          </li>
           <Folder label="Announcements" open={open.announcements === true} onToggle={() => toggle('announcements')}>
             {(
               [

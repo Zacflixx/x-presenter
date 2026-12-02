@@ -64,6 +64,7 @@ export function buildMenu(ctx: MenuContext): Menu {
           submenu: [
             { label: 'Notice or announcement', click: () => ctx.send('add-notice') },
             { label: 'Reading', click: () => ctx.send('add-reading') },
+            { label: 'Scripture passage...', click: () => ctx.send('add-scripture') },
             { label: 'Welcome slide', click: () => ctx.send('add-welcome') },
             { label: 'Closing blessing', click: () => ctx.send('add-closing') },
             { label: 'Countdown', click: () => ctx.send('add-countdown') }

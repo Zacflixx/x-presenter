@@ -10,6 +10,7 @@ import { MediaBin } from './MediaBin';
 import type { BinTab } from './MediaBin';
 import { MessagesDialog } from './MessagesDialog';
 import { ReflowDialog } from './ReflowDialog';
+import { ScriptureDialog } from './ScriptureDialog';
 import { RightPanel } from './RightPanel';
 import { ServicesDialog } from './ServicesDialog';
 import { SlideGrid } from './SlideGrid';
@@ -62,12 +63,13 @@ export function App(): React.JSX.Element {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [messagesOpen, setMessagesOpen] = useState(false);
   const [reflowSongId, setReflowSongId] = useState<string | null>(null);
+  const [scriptureOpen, setScriptureOpen] = useState(false);
   const [itemEditor, setItemEditor] = useState<ItemEditorTarget | null>(null);
   const [binTab, setBinTab] = useState<BinTab>('backgrounds');
   const searchRef = useRef<HTMLInputElement>(null);
   const binRef = useRef<HTMLDivElement>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
-  const dialogOpen = reflowSongId !== null || editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
+  const dialogOpen = scriptureOpen || reflowSongId !== null || editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
   const dialogOpenRef = useRef(false);
 
   useEffect(() => {
@@ -136,6 +138,9 @@ export function App(): React.JSX.Element {
           break;
         case 'reflow':
           reflowCurrent();
+          break;
+        case 'add-scripture':
+          setScriptureOpen(true);
           break;
         case 'shortcuts':
           setShortcutsOpen(true);
@@ -264,6 +269,7 @@ export function App(): React.JSX.Element {
           dispatch={dispatch}
           searchRef={searchRef}
           onAddItem={addItem}
+          onOpenScripture={() => setScriptureOpen(true)}
           onEditSong={openEditor}
           onEditItem={editItem}
           onOpenLibrary={() => setLibraryOpen(true)}
@@ -307,6 +313,7 @@ export function App(): React.JSX.Element {
       {appearanceOpen ? (
         <AppearanceDialog settings={snapshot.settings} dispatch={dispatch} onClose={() => setAppearanceOpen(false)} />
       ) : null}
+      {scriptureOpen ? <ScriptureDialog dispatch={dispatch} onClose={() => setScriptureOpen(false)} /> : null}
       {reflowSongId ? <ReflowDialog songId={reflowSongId} dispatch={dispatch} onClose={() => setReflowSongId(null)} /> : null}
       {messagesOpen ? <MessagesDialog messages={snapshot.settings.messages} dispatch={dispatch} onClose={() => setMessagesOpen(false)} /> : null}
       {itemEditor ? (

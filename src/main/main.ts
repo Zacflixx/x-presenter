@@ -12,6 +12,7 @@ import type { PresenterCommand } from '../core/presenter';
 import { buildRemoteUrl, pickLanAddress } from '../core/remote';
 import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, MediaRef, RemoteInfo } from '../core/types';
+import { findPassage } from './bible';
 import { importImage, MEDIA_EXTENSIONS } from './media';
 import { buildMenu } from './menu';
 import { AppModel } from './model';
@@ -267,6 +268,9 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.getItem, (_e, id: unknown) => (typeof id === 'string' ? model.getItem(id) : null));
   ipcMain.handle(CHANNELS.importFiles, () => importFiles());
   ipcMain.handle(CHANNELS.pickImage, () => pickImage());
+  ipcMain.handle(CHANNELS.bibleLookup, (_e, reference: unknown) =>
+    typeof reference === 'string' && reference.length <= 100 ? findPassage(reference) : { ok: false, error: 'Type a reference, for example John 3:16.' }
+  );
   ipcMain.on(CHANNELS.dispatch, (_e, action: AppAction) => {
     try {
       handleAction(action);
