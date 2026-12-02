@@ -75,7 +75,8 @@ Last updated: 2 Dec 2026.
 12. Chords: import or paste a ChordPro song, switch on Chords in the toolbar, open the stage display, and check the chords sit above the right words. Check the main projector never shows chords.
 13. Scripture: Browser, Scripture. Try John 3:16, Psalm 46:1-3, 10-11 and 1 Cor 13. Add one to the service and step through the slides.
 14. Loops: in the media bin choose Import loop and pick a short MP4 or WebM (a phone video or a stock loop). Click it, then check on the projector that it plays, repeats without a gap, and the words are easy to read. Try a very bright clip and a very long one.
-15. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
+15. Share: open YouTube or a hymn video in Chrome, drag that tab out into its own window, then in the bin choose Share, pick that window, leave Computer sound ticked and press Start sharing. Check the picture fills the projector, the sound comes from the projector PC at the Volume you set, and there is no echo. Press B (blank): picture and sound should stop at once. Press S: it should come straight back. Close the Chrome window: the slides should return with a message. Check you cannot pick the projector's own screen.
+16. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
 
 ## Tracker
 
