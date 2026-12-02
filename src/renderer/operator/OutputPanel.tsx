@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { AppAction } from '../../core/ipc';
 import type { OperatorView } from '../../core/types';
-import { lyricsToSlideView, operatorToSlideView } from '../../core/view';
+import { lyricsToSlideView } from '../../core/view';
 import type { FitResult } from '../shared/FitText';
 import { ScaledStage } from '../shared/Stage';
 import { Icon } from './Icons';
@@ -63,7 +63,7 @@ export function OutputPanel({ view, dispatch }: OutputPanelProps): React.JSX.Ele
         : next
     );
   }, []);
-  const live = useMemo(() => operatorToSlideView(view), [view]);
+  const live = view.screen;
   const nextView = useMemo(() => lyricsToSlideView(view.next), [view.next]);
   const showing = live.kind === 'lyrics';
   const nextFirstLine = view.next?.lines[0] ?? null;

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppAction } from '../../core/ipc';
-import type { AppSnapshot } from '../../core/types';
+import type { AppSnapshot, Background, ItemDraft } from '../../core/types';
+import { AppearanceDialog } from './AppearanceDialog';
 import { LibraryDialog, ShortcutsDialog } from './Dialogs';
+import { ItemEditor } from './ItemEditor';
+import type { ItemEditorTarget } from './ItemEditor';
 import { KeyStrip } from './KeyStrip';
+import { ServicesDialog } from './ServicesDialog';
 import { OutputPanel } from './OutputPanel';
 import { ServicePanel } from './ServicePanel';
 import { SlideGrid } from './SlideGrid';
@@ -13,6 +17,7 @@ interface EditorState {
   readonly id: string | null;
   readonly title: string;
   readonly source: string;
+  readonly background: Background | null;
 }
 
 function useSnapshot(): AppSnapshot | null {
@@ -41,9 +46,12 @@ export function App(): React.JSX.Element {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [itemEditor, setItemEditor] = useState<ItemEditorTarget | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
-  const dialogOpen = editor !== null || libraryOpen || shortcutsOpen;
+  const dialogOpen = editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || itemEditor !== null;
 
   useEffect(() => {
     snapshotRef.current = snapshot;
@@ -53,11 +61,17 @@ export function App(): React.JSX.Element {
 
   const openEditor = useCallback((id: string | null) => {
     if (id === null) {
-      setEditor({ id: null, title: '', source: '' });
+      setEditor({ id: null, title: '', source: '', background: null });
       return;
     }
     void window.xp.getSong(id).then((song) => {
-      if (song) setEditor({ id: song.id, title: song.title, source: song.source });
+      if (song) setEditor({ id: song.id, title: song.title, source: song.source, background: song.background });
+    });
+  }, []);
+
+  const editItem = useCallback((itemId: string) => {
+    void window.xp.getItem(itemId).then((item) => {
+      if (item) setItemEditor({ mode: 'edit', item });
     });
   }, []);
 
@@ -142,8 +156,22 @@ export function App(): React.JSX.Element {
   return (
     <div className="app">
       <TopBar snapshot={snapshot} dispatch={dispatch} />
+      {snapshot.notice ? (
+        <div className="toast" role="alert">
+          {snapshot.notice}
+        </div>
+      ) : null}
       <main className="main">
-        <ServicePanel snapshot={snapshot} dispatch={dispatch} searchRef={searchRef} onOpenLibrary={() => setLibraryOpen(true)} />
+        <ServicePanel
+          snapshot={snapshot}
+          dispatch={dispatch}
+          searchRef={searchRef}
+          onOpenLibrary={() => setLibraryOpen(true)}
+          onOpenServices={() => setServicesOpen(true)}
+          onOpenAppearance={() => setAppearanceOpen(true)}
+          onAddItem={(draft: ItemDraft) => setItemEditor({ mode: 'add', draft })}
+          onEditItem={editItem}
+        />
         <SlideGrid view={snapshot.operator} dispatch={dispatch} />
         <OutputPanel view={snapshot.operator} dispatch={dispatch} />
       </main>
@@ -159,12 +187,33 @@ export function App(): React.JSX.Element {
         />
       ) : null}
       {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
+      {servicesOpen ? (
+        <ServicesDialog
+          services={snapshot.services}
+          currentId={snapshot.currentServiceId}
+          dispatch={dispatch}
+          onClose={() => setServicesOpen(false)}
+        />
+      ) : null}
+      {appearanceOpen ? (
+        <AppearanceDialog settings={snapshot.settings} dispatch={dispatch} onClose={() => setAppearanceOpen(false)} />
+      ) : null}
+      {itemEditor ? (
+        <ItemEditor
+          target={itemEditor}
+          defaultBackground={snapshot.settings.defaultBackground}
+          dispatch={dispatch}
+          onClose={() => setItemEditor(null)}
+          onEditSong={(songId) => openEditor(songId)}
+        />
+      ) : null}
       {editor ? (
         <SongEditor
           initial={editor}
+          defaultBackground={snapshot.settings.defaultBackground}
           onCancel={() => setEditor(null)}
-          onSave={(id, title, source) => {
-            dispatch({ type: 'song/save', id, title, source });
+          onSave={(id, title, source, background) => {
+            dispatch({ type: 'song/save', id, title, source, background });
             setEditor(null);
           }}
         />

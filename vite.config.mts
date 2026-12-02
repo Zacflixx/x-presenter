@@ -15,7 +15,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: resolve(__dirname, 'src/renderer/index.html'),
-        projector: resolve(__dirname, 'src/renderer/projector.html')
+        projector: resolve(__dirname, 'src/renderer/projector.html'),
+        stage: resolve(__dirname, 'src/renderer/stage.html')
       }
     }
   },

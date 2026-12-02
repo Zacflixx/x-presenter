@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import type { AppAction } from '../../core/ipc';
 import type { AppSnapshot, DisplayMode } from '../../core/types';
 import { QrCode } from '../shared/QrCode';
 import { Icon } from './Icons';
+import { OutputChip } from './OutputChip';
 import { Popover } from './Popover';
 
 interface TopBarProps {
@@ -18,27 +18,7 @@ const MODES: ReadonlyArray<{ id: DisplayMode; label: string; key: string }> = [
 ];
 
 export function TopBar({ snapshot, dispatch }: TopBarProps): React.JSX.Element {
-  const { operator, displays, projector, remote } = snapshot;
-  const [picked, setPicked] = useState<number | null>(null);
-
-  const defaultId = projector.displayId ?? displays.find((d) => !d.primary)?.id ?? displays[0]?.id ?? null;
-  const chosenId = picked !== null && displays.some((d) => d.id === picked) ? picked : defaultId;
-  const chosen = displays.find((d) => d.id === chosenId) ?? null;
-
-  const statusText = projector.open
-    ? projector.waitingForScreen
-      ? 'Screen not found · in a window'
-      : 'Connected'
-    : 'Not open';
-  const statusClass = projector.open && !projector.waitingForScreen ? 'ok' : projector.open ? 'warn' : 'idle';
-
-  const openProjector = (): void => {
-    if (!chosen) return;
-    if (chosen.primary && displays.length > 1) {
-      if (!window.confirm('That is your main screen, so the projector will cover this window. Open it anyway?')) return;
-    }
-    window.xp.openProjector(chosen.id);
-  };
+  const { operator, displays, projector, stage, remote } = snapshot;
 
   return (
     <header className="topbar">
@@ -69,76 +49,27 @@ export function TopBar({ snapshot, dispatch }: TopBarProps): React.JSX.Element {
       </div>
 
       <span className="spacer" />
-      {snapshot.notice ? (
-        <span className="notice" role="alert">
-          {snapshot.notice}
-        </span>
-      ) : null}
 
-      <Popover
-        label="Projector screen"
-        trigger={({ open, toggle, panelId }) => (
-          <button type="button" className="chip-button" onClick={toggle} aria-expanded={open} aria-controls={panelId}>
-            <Icon name="monitor" />
-            <span className="chip-text">
-              <strong>{chosen ? `Display ${displays.findIndex((d) => d.id === chosen.id) + 1} · ${chosen.name}` : 'No screen'}</strong>
-              <span className="muted2">
-                <span className={`status-dot ${statusClass}`} aria-hidden="true" />
-                {chosen ? `${chosen.width}×${chosen.height} · ${statusText}` : statusText}
-              </span>
-            </span>
-          </button>
-        )}
-      >
-        {(close) => (
-          <div className="stack">
-            <label className="field">
-              <span>Projector screen</span>
-              <select value={chosenId ?? ''} onChange={(e) => setPicked(Number(e.target.value))}>
-                {displays.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="row">
-              {projector.open ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.xp.closeProjector();
-                    close();
-                  }}
-                >
-                  Close projector
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={!chosen}
-                  onClick={() => {
-                    openProjector();
-                    close();
-                  }}
-                >
-                  Open projector
-                </button>
-              )}
-            </div>
-            <p className="muted2" role="status">
-              {projector.open && projector.waitingForScreen
-                ? 'The chosen screen is not connected, so the projector is in a normal window. It moves back by itself when the screen returns.'
-                : projector.open
-                  ? 'The projector is open and your choice is remembered.'
-                  : displays.length < 2
-                    ? 'Only one screen found. Connect the projector, then choose it here.'
-                    : 'Choose the projector screen and press Open.'}
-            </p>
-          </div>
-        )}
-      </Popover>
+      <OutputChip
+        name="projector"
+        title="Projector"
+        icon="monitor"
+        displays={displays}
+        status={projector}
+        help={{ open: 'The projector is open and your choice is remembered.', closed: 'Choose the projector screen and press Open.' }}
+      />
+      <OutputChip
+        name="stage"
+        title="Stage display"
+        icon="tv"
+        displays={displays}
+        status={stage}
+        avoid={projector.displayId}
+        help={{
+          open: 'The stage display shows the current slide and the next one, large, for the band and singers.',
+          closed: 'Optional. Put the current and next slide on another screen for the band and singers.'
+        }}
+      />
 
       <Popover
         label="Phone remote"

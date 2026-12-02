@@ -65,8 +65,7 @@ export function ServiceClock({ mode }: { mode: DisplayMode }): React.JSX.Element
     <div className="clock" role="group" aria-label="Service clock">
       <div className="row spread">
         <span className="caption">Service clock</span>
-        <label className="caption planned">
-          Planned
+        <label className="caption planned" title="Planned length of the service">
           <input
             type="number"
             min={1}

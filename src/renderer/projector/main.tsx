@@ -5,7 +5,8 @@ import { Stage } from '../shared/Stage';
 import '../styles.css';
 
 function ProjectorApp(): React.JSX.Element {
-  const [view, setView] = useState<SlideView>({ kind: 'logo' });
+  // Black until the first picture arrives (a few milliseconds), never a flash of the wrong slide.
+  const [view, setView] = useState<SlideView>({ kind: 'blank' });
 
   useEffect(() => {
     let cancelled = false;

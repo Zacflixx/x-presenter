@@ -1,11 +1,59 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { SlideView } from '../../core/types';
+import type { SlideView, StageStyle } from '../../core/types';
 import { FitText } from './FitText';
 import type { FitResult } from './FitText';
+
+/** Address of a picture in the app's media folder (served by the main process). */
+export function mediaUrl(file: string): string {
+  return `xp-media://media/${encodeURIComponent(file)}`;
+}
 
 interface StageProps {
   readonly view: SlideView;
   readonly onFit?: (result: FitResult | null) => void;
+}
+
+function Frame({ style, children }: { style: StageStyle; children?: React.ReactNode }): React.JSX.Element {
+  const dark = style.textColor !== '#ffffff';
+  return (
+    <div
+      className="stage"
+      style={{ background: style.base, color: style.textColor, ['--stage-shadow' as string]: dark ? 'none' : '0 2px 12px rgba(0, 0, 0, 0.35)' }}
+    >
+      {style.image ? <div className="stage-image" style={{ backgroundImage: `url("${mediaUrl(style.image)}")` }} /> : null}
+      {style.overlay > 0 ? <div className="stage-overlay" style={{ opacity: style.overlay }} /> : null}
+      <div className="stage-content">{children}</div>
+    </div>
+  );
+}
+
+function TextWithPicture({
+  lines,
+  image,
+  onFit,
+  logo
+}: {
+  lines: readonly string[];
+  image: string | null;
+  onFit?: (r: FitResult | null) => void;
+  logo?: boolean;
+}): React.JSX.Element {
+  const fit = logo ? { minPerHeight: 0.05, maxPerHeight: 0.2 } : {};
+  if (!image) {
+    return (
+      <div className="stage-text">
+        <FitText lines={lines} {...fit} onFit={onFit} />
+      </div>
+    );
+  }
+  return (
+    <div className="welcome">
+      <img className="welcome-img" src={mediaUrl(image)} alt="" />
+      <div className="welcome-text">
+        <FitText lines={lines} minPerHeight={0.04} maxPerHeight={0.12} onFit={onFit} />
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -14,22 +62,18 @@ interface StageProps {
  */
 export function Stage({ view, onFit }: StageProps): React.JSX.Element {
   if (view.kind === 'blank') return <div className="stage stage-blank" />;
-  if (view.kind === 'clear') return <div className="stage" />;
+  if (view.kind === 'clear') return <Frame style={view.style} />;
   if (view.kind === 'logo') {
     return (
-      <div className="stage">
-        <div className="stage-text">
-          <FitText lines={['Welcome']} minPerHeight={0.05} maxPerHeight={0.2} onFit={onFit} />
-        </div>
-      </div>
+      <Frame style={view.style}>
+        <TextWithPicture lines={view.lines} image={view.image} onFit={onFit} logo />
+      </Frame>
     );
   }
   return (
-    <div className="stage">
-      <div className="stage-text">
-        <FitText lines={view.lines} onFit={onFit} />
-      </div>
-    </div>
+    <Frame style={view.style}>
+      <TextWithPicture lines={view.lines} image={view.image} onFit={onFit} />
+    </Frame>
   );
 }
 
