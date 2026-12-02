@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppAction, MenuCommand } from '../../core/ipc';
-import type { AppSnapshot, Background, ItemDraft } from '../../core/types';
+import type { AppSnapshot, Background, ItemDraft, Prop } from '../../core/types';
 import { AppearanceDialog } from './AppearanceDialog';
 import { LibraryDialog, ShortcutsDialog } from './Dialogs';
 import { ItemEditor } from './ItemEditor';
@@ -9,6 +9,7 @@ import { BrowserPanel } from './BrowserPanel';
 import { MediaBin } from './MediaBin';
 import type { BinTab } from './MediaBin';
 import { MessagesDialog } from './MessagesDialog';
+import { PropEditor } from './PropEditor';
 import { ReflowDialog } from './ReflowDialog';
 import { ScriptureDialog } from './ScriptureDialog';
 import { RightPanel } from './RightPanel';
@@ -64,12 +65,14 @@ export function App(): React.JSX.Element {
   const [messagesOpen, setMessagesOpen] = useState(false);
   const [reflowSongId, setReflowSongId] = useState<string | null>(null);
   const [scriptureOpen, setScriptureOpen] = useState(false);
+  /** The prop being edited: a prop, 'new', or nothing. */
+  const [propEditing, setPropEditing] = useState<Prop | 'new' | null>(null);
   const [itemEditor, setItemEditor] = useState<ItemEditorTarget | null>(null);
   const [binTab, setBinTab] = useState<BinTab>('backgrounds');
   const searchRef = useRef<HTMLInputElement>(null);
   const binRef = useRef<HTMLDivElement>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
-  const dialogOpen = scriptureOpen || reflowSongId !== null || editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
+  const dialogOpen = propEditing !== null || scriptureOpen || reflowSongId !== null || editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
   const dialogOpenRef = useRef(false);
 
   useEffect(() => {
@@ -239,6 +242,14 @@ export function App(): React.JSX.Element {
           e.preventDefault();
           dispatch({ type: 'clear' });
           return;
+        case 'F4':
+          e.preventDefault();
+          dispatch({ type: 'prop/show', id: null });
+          return;
+        case 'F5':
+          e.preventDefault();
+          dispatch({ type: 'audio/stop' });
+          return;
         case 'Escape':
           // Escape always clears the text, but never toggles it back on.
           if (snap && snap.operator.mode !== 'clear') dispatch({ type: 'clear' });
@@ -299,7 +310,7 @@ export function App(): React.JSX.Element {
         />
       </main>
       <div ref={binRef} className="bin-wrap">
-        <MediaBin snapshot={snapshot} dispatch={dispatch} tab={binTab} onTab={setBinTab} />
+        <MediaBin snapshot={snapshot} dispatch={dispatch} tab={binTab} onTab={setBinTab} onEditProp={(p) => setPropEditing(p ?? 'new')} />
       </div>
       <StatusBar snapshot={snapshot} onHelp={() => setShortcutsOpen(true)} />
 
@@ -323,6 +334,9 @@ export function App(): React.JSX.Element {
       ) : null}
       {appearanceOpen ? (
         <AppearanceDialog settings={snapshot.settings} dispatch={dispatch} onClose={() => setAppearanceOpen(false)} />
+      ) : null}
+      {propEditing !== null ? (
+        <PropEditor prop={propEditing === 'new' ? null : propEditing} settings={snapshot.settings} dispatch={dispatch} onClose={() => setPropEditing(null)} />
       ) : null}
       {scriptureOpen ? <ScriptureDialog dispatch={dispatch} onClose={() => setScriptureOpen(false)} /> : null}
       {reflowSongId ? <ReflowDialog songId={reflowSongId} dispatch={dispatch} onClose={() => setReflowSongId(null)} /> : null}

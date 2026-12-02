@@ -13,6 +13,8 @@ import type {
   OutlineItem,
   OutlineSection,
   PreServiceThumb,
+  Prop,
+  PropView,
   SetlistItem,
   SlideView,
   Song,
@@ -34,9 +36,11 @@ export interface ViewExtras {
   readonly message: string | null;
   /** The shared screen or window, or null when nothing is being shared. */
   readonly share: { readonly name: string; readonly audio: boolean } | null;
+  /** A prop shown over the slides (a name bar or a logo), or null. */
+  readonly prop: PropView | null;
 }
 
-export const DEFAULT_EXTRAS: ViewExtras = { welcome: DEFAULT_WELCOME, defaultBackground: DEFAULT_BACKGROUND, timers: {}, message: null, share: null };
+export const DEFAULT_EXTRAS: ViewExtras = { welcome: DEFAULT_WELCOME, defaultBackground: DEFAULT_BACKGROUND, timers: {}, message: null, share: null, prop: null };
 
 /** The lines of a slide. A countdown slide shows the time left on its first line. */
 function linesOf(slide: { lines: readonly string[]; timer?: boolean }, item: SetlistItem, extras: ViewExtras): readonly string[] {
@@ -111,26 +115,28 @@ export function buildProjectorView(
       lines: welcomeLines(extras.welcome),
       image: extras.welcome.image,
       style: styleFor(extras.defaultBackground),
-      message: extras.message
+      message: extras.message,
+      prop: extras.prop
     };
   }
   if (state.mode === 'clear') {
     // Clear keeps the background of the slide that was showing.
-    return { kind: 'clear', style: lyrics?.style ?? styleFor(extras.defaultBackground), message: extras.message };
+    return { kind: 'clear', style: lyrics?.style ?? styleFor(extras.defaultBackground), message: extras.message, prop: extras.prop };
   }
-  if (lyrics) return { kind: 'lyrics', message: extras.message, ...lyrics };
+  if (lyrics) return { kind: 'lyrics', message: extras.message, prop: extras.prop, ...lyrics };
   return {
     kind: 'logo',
     lines: welcomeLines(extras.welcome),
     image: extras.welcome.image,
     style: styleFor(extras.defaultBackground),
-    message: extras.message
+    message: extras.message,
+      prop: extras.prop
   };
 }
 
 /** A lyrics slide as a SlideView, or null. Used for the "next" preview. */
 export function lyricsToSlideView(lyrics: LyricsView | null): SlideView | null {
-  return lyrics ? { kind: 'lyrics', message: null, ...lyrics } : null;
+  return lyrics ? { kind: 'lyrics', message: null, prop: null, ...lyrics } : null;
 }
 
 function sectionChips(song: Song, active: Cursor | undefined, itemIndex: number): OutlineSection[] {
@@ -288,3 +294,8 @@ export function buildStageView(view: OperatorView, clock: ClockState, showChords
 }
 
 
+
+/** The part of a prop the screen needs. */
+export function propViewOf(prop: Prop): PropView {
+  return { kind: prop.kind, title: prop.title, subtitle: prop.subtitle, image: prop.image, position: prop.position, size: prop.size };
+}

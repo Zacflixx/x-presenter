@@ -66,12 +66,59 @@ export interface StageStyle {
 
 /** A picture copied into the app's media folder. */
 export interface MediaRef {
-  readonly kind: 'image' | 'video';
+  readonly kind: 'image' | 'video' | 'audio';
   readonly file: string;
   readonly poster?: string;
+  readonly durationMs?: number;
   /** Original file name without extension, for the media bin. */
   readonly name: string;
   readonly maxLuminance: number;
+}
+
+// ---- Props: things shown over the slides, such as a speaker's name or a logo ----
+
+export type PropPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'centre';
+
+export interface Prop {
+  readonly id: string;
+  /** A lower-third has words; a logo is a picture. */
+  readonly kind: 'text' | 'logo';
+  readonly name: string;
+  readonly title: string;
+  readonly subtitle: string;
+  /** Picture file in the media folder (for a logo). */
+  readonly image: string | null;
+  readonly position: PropPosition;
+  /** Width as a percentage of the screen, 5 to 60. */
+  readonly size: number;
+}
+
+/** What the screen draws for a prop. */
+export type PropView = Omit<Prop, 'id' | 'name'>;
+
+// ---- Audio (a background track played on the projector PC) ----
+
+export interface AudioState {
+  readonly file: string;
+  readonly name: string;
+  readonly durationMs: number;
+  readonly playing: boolean;
+  readonly volume: number;
+  readonly loop: boolean;
+  /** Changes each time a track is started, so the player begins again from the start. */
+  readonly nonce: number;
+}
+
+export interface AudioDevice {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** What the hidden audio player needs. */
+export interface AudioStatus {
+  readonly audio: AudioState | null;
+  /** Output device id, or null for the computer's default. */
+  readonly device: string | null;
 }
 
 export interface Welcome {
@@ -85,12 +132,14 @@ export type ItemKind = 'song' | 'notice' | 'reading' | 'welcome' | 'closing' | '
 
 /** A picture in the media library (imported by the user). */
 export interface MediaEntry {
-  readonly kind: 'image' | 'video';
+  readonly kind: 'image' | 'video' | 'audio';
   readonly file: string;
   /** A video's poster frame. */
   readonly poster?: string;
   readonly name: string;
   readonly maxLuminance: number;
+  /** Length of an audio track in milliseconds. */
+  readonly durationMs?: number;
 }
 
 /** A short line that can be shown over the slides, such as "Please silence your phones". */
@@ -206,13 +255,14 @@ export type SlideView =
       readonly image: string | null;
       readonly style: StageStyle;
       readonly message: string | null;
+      readonly prop: PropView | null;
     }
   | { readonly kind: 'blank' }
   /** Background only, no text. */
-  | { readonly kind: 'clear'; readonly style: StageStyle; readonly message: string | null }
+  | { readonly kind: 'clear'; readonly style: StageStyle; readonly message: string | null; readonly prop: PropView | null }
   /** A shared screen or window is on the projector. The projector draws the live picture; this only says what it is. */
   | { readonly kind: 'share'; readonly name: string; readonly audio: boolean }
-  | ({ readonly kind: 'lyrics'; readonly message: string | null } & LyricsView);
+  | ({ readonly kind: 'lyrics'; readonly message: string | null; readonly prop: PropView | null } & LyricsView);
 
 /** live = lyrics, blank = black, logo = welcome slide, clear = background with no text, share = a shared screen or window. */
 export type DisplayMode = 'live' | 'blank' | 'logo' | 'clear' | 'share';
@@ -242,6 +292,8 @@ export interface ShareState {
 
 /** What the projector window needs to run the share. */
 export interface ShareStatus {
+  /** Output device for the shared sound, or null for the default. */
+  readonly outputDevice: string | null;
   readonly share: ShareState | null;
   /** True while the shared picture is the one on screen. */
   readonly showing: boolean;
@@ -400,9 +452,14 @@ export interface AppSettings {
   readonly media: readonly MediaEntry[];
   /** Show chords above the lyrics on the stage display. */
   readonly showChords: boolean;
+  readonly props: readonly Prop[];
+  /** Where audio and shared sound come out. Null is the computer's default. */
+  readonly audioDevice: AudioDevice | null;
 }
 
 export interface AppSnapshot {
+  readonly audio: AudioState | null;
+  readonly activePropId: string | null;
   readonly share: ShareState | null;
   readonly timers: ServiceTimers;
   readonly activeMessageId: string | null;

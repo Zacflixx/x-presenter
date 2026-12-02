@@ -2,9 +2,12 @@ import type { PassageResult } from './bible';
 import type { PresenterCommand } from './presenter';
 import type {
   AppSnapshot,
+  AudioDevice,
+  AudioStatus,
   Background,
   ItemDraft,
   MediaRef,
+  Prop,
   QuickMessage,
   SetlistItem,
   ShareSource,
@@ -33,6 +36,12 @@ export const CHANNELS = {
   menu: 'xp:menu',
   bibleLookup: 'xp:bible-lookup',
   shareSources: 'xp:share-sources',
+  pickAudio: 'xp:pick-audio',
+  audioDevices: 'xp:audio-devices',
+  audioStatus: 'xp:audio-status',
+  getAudioStatus: 'xp:get-audio-status',
+  audioProgress: 'xp:audio-progress',
+  audioProgressOut: 'xp:audio-progress-out',
   shareStatus: 'xp:share-status',
   getShareStatus: 'xp:get-share-status'
 } as const;
@@ -115,6 +124,18 @@ export type AppAction =
   | { readonly type: 'share/volume'; readonly volume: number }
   /** The projector reports that the capture ended (the window was closed, or it could not start). */
   | { readonly type: 'share/ended'; readonly reason: string }
+  /** Background music on the projector PC. */
+  | { readonly type: 'audio/play'; readonly file: string }
+  | { readonly type: 'audio/toggle' }
+  | { readonly type: 'audio/stop' }
+  | { readonly type: 'audio/volume'; readonly volume: number }
+  | { readonly type: 'audio/loop'; readonly loop: boolean }
+  | { readonly type: 'audio/device'; readonly device: AudioDevice | null }
+  /** The player reports that the track finished or could not play (reason is null for a normal finish). */
+  | { readonly type: 'audio/ended'; readonly reason: string | null }
+  | { readonly type: 'prop/save'; readonly prop: Prop }
+  | { readonly type: 'prop/delete'; readonly id: string }
+  | { readonly type: 'prop/show'; readonly id: string | null }
   | { readonly type: 'history/undo' }
   | { readonly type: 'history/redo' };
 
@@ -153,4 +174,18 @@ export interface XPApi {
   listShareSources(): Promise<ShareSource[]>;
   getShareStatus(): Promise<ShareStatus>;
   onShareStatus(callback: (status: ShareStatus) => void): () => void;
+  /** Opens an audio picker, copies the track into the app and checks it plays. Null if cancelled or unusable. */
+  pickAudio(): Promise<MediaRef | null>;
+  /** The speakers and headphones this computer can play through. */
+  listAudioDevices(): Promise<AudioDevice[]>;
+  getAudioStatus(): Promise<AudioStatus>;
+  onAudioStatus(callback: (status: AudioStatus) => void): () => void;
+  /** Used by the hidden audio player to say how far through the track it is. */
+  reportAudioProgress(positionMs: number, durationMs: number): void;
+  onAudioProgress(callback: (progress: AudioProgress) => void): () => void;
+}
+
+export interface AudioProgress {
+  readonly positionMs: number;
+  readonly durationMs: number;
 }

@@ -229,11 +229,11 @@ function LayersSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
         </div>
         <div>
           <dt>Props</dt>
-          <dd>None</dd>
+          <dd>{snapshot.settings.props.find((p) => p.id === snapshot.activePropId)?.name ?? 'None'}</dd>
         </div>
         <div>
           <dt>Audio</dt>
-          <dd>{snapshot.share?.audio ? `Shared sound (${Math.round(snapshot.share.volume * 100)}%)` : 'None'}</dd>
+          <dd>{snapshot.audio?.playing ? `Music: ${snapshot.audio.name}` : snapshot.share?.audio ? `Shared sound (${Math.round(snapshot.share.volume * 100)}%)` : 'None'}</dd>
         </div>
       </dl>
     </section>

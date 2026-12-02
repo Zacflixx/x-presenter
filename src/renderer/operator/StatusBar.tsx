@@ -16,6 +16,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ['C', 'Esc', 'F1', 'F2'], action: 'Clear the text, keep the background (press again to bring it back)', short: 'Clear' },
   { keys: ['1–9'], action: 'Jump to section 1 to 9 of this item', short: 'Jump to section' },
   { keys: ['Ctrl', 'K'], action: 'Search songs', short: 'Search' },
+  { keys: ['F4'], action: 'Hide the prop (name bar or logo) that is on screen' },
+  { keys: ['F5'], action: 'Fade out and stop the background music' },
   { keys: ['Ctrl', 'Z'], action: 'Undo a song or setlist edit' },
   { keys: ['Ctrl', 'Y'], action: 'Redo' },
   { keys: ['Ctrl', 'E'], action: 'Edit the current item' },

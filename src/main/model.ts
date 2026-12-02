@@ -1,5 +1,6 @@
 import { deckOf, moveInOrder, slideCount } from '../core/decks';
-import { isMediaName, isVideoName } from '../core/media';
+import { isMediaName, isPictureName, isVideoName } from '../core/media';
+import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
 import { applyPresenterCommand, initialPresenter, reconcile } from '../core/presenter';
@@ -33,6 +34,8 @@ import {
 } from '../core/timers';
 import type {
   AppSettings,
+  AudioState,
+  AudioStatus,
   Background,
   MediaRef,
   OperatorView,
@@ -46,7 +49,7 @@ import type {
   SongSummary,
   StageView
 } from '../core/types';
-import { buildOperatorView, buildProjectorView, buildStageView } from '../core/view';
+import { buildOperatorView, buildProjectorView, buildStageView, propViewOf } from '../core/view';
 import type { ViewExtras } from '../core/view';
 import { DEFAULT_MESSAGES, DEFAULT_REMOTE_PORT } from './persistence';
 import type { Persistence, StoredData, StoredScreen, StoredSettings, StoredSong } from './persistence';
@@ -78,6 +81,8 @@ export interface ModelDeps {
 }
 
 export interface ModelSnapshot {
+  readonly audio: AudioState | null;
+  readonly activePropId: string | null;
   readonly share: ShareState | null;
   readonly timers: ServiceTimers;
   readonly activeMessageId: string | null;
@@ -105,9 +110,8 @@ interface HistoryEntry {
   readonly items: readonly SetlistItem[];
 }
 
-/** A picture file in the media folder (a video is not allowed where a picture is needed). */
-const isPictureName = (name: string): boolean => isMediaName(name) && !isVideoName(name);
 const HISTORY_LIMIT = 100;
+const DEFAULT_AUDIO_VOLUME = 0.7;
 
 /** Actions that undo and redo cover: edits to songs and to the setlist. */
 function isUndoable(action: AppAction): boolean {
@@ -145,6 +149,10 @@ export class AppModel {
   private activeMessageId: string | null = null;
   /** A shared screen or window. Not saved: a share never survives a restart. */
   private share: ShareState | null = null;
+  /** The background track. Not saved: music never starts by itself after a restart. */
+  private audio: AudioState | null = null;
+  /** The prop on screen, if any. Not saved. */
+  private activePropId: string | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private decks = new WeakMap<SetlistItem, Song | null>();
   private undoStack: HistoryEntry[] = [];
@@ -181,7 +189,9 @@ export class AppModel {
         defaultBackground: DEFAULT_BACKGROUND,
         messages: DEFAULT_MESSAGES,
         media: [],
-        showChords: false
+        showChords: false,
+        props: SAMPLE_PROPS,
+        audioDevice: null
       };
       const sample = this.putSong(deps.newId(), 'Amazing Grace', SAMPLE_SOURCE);
       const service = newService(deps.newId(), 'Sunday Service', this.today());
@@ -233,12 +243,14 @@ export class AppModel {
 
   private extras(): ViewExtras {
     const message = this.settings.messages.find((m) => m.id === this.activeMessageId);
+    const activeProp = this.settings.props.find((p) => p.id === this.activePropId);
     return {
       welcome: this.settings.welcome,
       defaultBackground: this.settings.defaultBackground,
       timers: this.countdownSeconds(),
       message: message?.text ?? null,
-      share: this.share ? { name: this.share.name, audio: this.share.audio } : null
+      share: this.share ? { name: this.share.name, audio: this.share.audio } : null,
+      prop: activeProp ? propViewOf(activeProp) : null
     };
   }
 
@@ -248,7 +260,9 @@ export class AppModel {
       defaultBackground: this.settings.defaultBackground,
       messages: this.settings.messages,
       media: this.settings.media,
-      showChords: this.settings.showChords
+      showChords: this.settings.showChords,
+      props: this.settings.props,
+      audioDevice: this.settings.audioDevice
     };
   }
 
@@ -257,6 +271,8 @@ export class AppModel {
       .map((s) => ({ id: s.id, title: s.title, author: s.author, sectionCount: s.sections.length }))
       .sort((a, b) => a.title.localeCompare(b.title, 'en-GB', { sensitivity: 'base' }));
     return {
+      audio: this.audio,
+      activePropId: this.activePropId,
       share: this.share,
       timers: this.current().timers,
       activeMessageId: this.activeMessageId,
@@ -281,7 +297,16 @@ export class AppModel {
 
   /** What the projector window needs to run the share. */
   shareStatus(): ShareStatus {
-    return { share: this.share, showing: this.share !== null && this.presenter.mode === 'share' };
+    return {
+      share: this.share,
+      showing: this.share !== null && this.presenter.mode === 'share',
+      outputDevice: this.settings.audioDevice?.id ?? null
+    };
+  }
+
+  /** What the hidden audio player needs. */
+  audioStatus(): AudioStatus {
+    return { audio: this.audio, device: this.settings.audioDevice?.id ?? null };
   }
 
   stageView(): StageView {
@@ -329,7 +354,7 @@ export class AppModel {
   /** Adds a picture to the media library (called after a picture is imported). */
   addMedia(ref: MediaRef): void {
     if (this.settings.media.some((m) => m.file === ref.file)) return;
-    const media = [...this.settings.media, { kind: ref.kind, file: ref.file, ...(ref.poster ? { poster: ref.poster } : {}), name: ref.name.slice(0, 60) || (ref.kind === 'video' ? 'Loop' : 'Picture'), maxLuminance: ref.maxLuminance }];
+    const media = [...this.settings.media, { kind: ref.kind, file: ref.file, ...(ref.poster ? { poster: ref.poster } : {}), ...(ref.durationMs !== undefined ? { durationMs: ref.durationMs } : {}), name: ref.name.slice(0, 60) || (ref.kind === 'video' ? 'Loop' : ref.kind === 'audio' ? 'Track' : 'Picture'), maxLuminance: ref.maxLuminance }];
     this.settings = { ...this.settings, media };
     this.saveNow();
     this.onChange();
@@ -492,7 +517,73 @@ export class AppModel {
         this.settings = { ...this.settings, showChords: action.show };
         this.saveNow();
         break;
+      case 'audio/play': {
+        const track = this.settings.media.find((m) => m.kind === 'audio' && m.file === action.file);
+        if (!track) {
+          problem = 'That track could not be found.';
+          break;
+        }
+        this.audio = {
+          file: track.file,
+          name: track.name,
+          durationMs: track.durationMs ?? 0,
+          playing: true,
+          volume: this.audio?.volume ?? DEFAULT_AUDIO_VOLUME,
+          loop: this.audio?.loop ?? false,
+          nonce: this.nowMs()
+        };
+        break;
+      }
+      case 'audio/toggle':
+        if (!this.audio) problem = 'No track is loaded. Choose one in the Audio tab.';
+        else this.audio = { ...this.audio, playing: !this.audio.playing };
+        break;
+      case 'audio/stop':
+        // Stopping fades out and goes back to the start of the track.
+        if (this.audio) this.audio = { ...this.audio, playing: false, nonce: this.audio.nonce + 1 };
+        break;
+      case 'audio/volume':
+        if (this.audio) this.audio = { ...this.audio, volume: clampVolume(action.volume) };
+        break;
+      case 'audio/loop':
+        if (this.audio) this.audio = { ...this.audio, loop: action.loop };
+        break;
+      case 'audio/ended':
+        if (this.audio) this.audio = { ...this.audio, playing: false, nonce: this.audio.nonce + 1 };
+        problem = action.reason === null ? null : action.reason.trim().slice(0, 200) || 'The track could not be played.';
+        break;
+      case 'audio/device': {
+        const device = action.device && action.device.id !== '' ? { id: action.device.id.slice(0, 200), label: action.device.label.slice(0, 200) } : null;
+        this.settings = { ...this.settings, audioDevice: device };
+        this.saveNow();
+        break;
+      }
+      case 'prop/save': {
+        const id = action.prop.id !== '' && this.settings.props.some((p) => p.id === action.prop.id) ? action.prop.id : this.deps.newId();
+        const clean = cleanProp(action.prop, id, isPictureName);
+        if (!clean) {
+          problem = 'That prop needs some words (or a picture for a logo).';
+          break;
+        }
+        const exists = this.settings.props.some((p) => p.id === id);
+        if (!exists && this.settings.props.length >= MAX_PROPS) {
+          problem = 'There are too many props. Delete one first.';
+          break;
+        }
+        this.settings = { ...this.settings, props: exists ? this.settings.props.map((p) => (p.id === id ? clean : p)) : [...this.settings.props, clean] };
+        this.saveNow();
+        break;
+      }
+      case 'prop/delete':
+        this.settings = { ...this.settings, props: this.settings.props.filter((p) => p.id !== action.id) };
+        if (this.activePropId === action.id) this.activePropId = null;
+        this.saveNow();
+        break;
+      case 'prop/show':
+        this.activePropId = action.id !== null && this.settings.props.some((p) => p.id === action.id) ? action.id : null;
+        break;
       case 'media/remove':
+        if (this.audio?.file === action.file) this.audio = null;
         this.settings = { ...this.settings, media: this.settings.media.filter((m) => m.file !== action.file) };
         this.saveNow();
         break;

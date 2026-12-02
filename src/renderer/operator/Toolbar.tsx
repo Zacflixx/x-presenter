@@ -27,14 +27,26 @@ export function Toolbar({ snapshot, dispatch, onEdit, onReflow, onChooseShare }:
   const { operator, displays, projector, stage, remote, canUndo, canRedo } = snapshot;
   const mode = operator.mode;
 
-  // Clear All and Clear Slide both hide the text and keep the background. Media, Props and Audio
-  // layers do not exist yet, so those three are shown but switched off.
+  // Clear All and Clear Slide both hide the text and keep the background. Media layers do not exist yet.
+  // Props hides the prop on screen, and Audio fades out the music.
   const clears: readonly Key[] = [
     { label: 'All', key: 'F1', action: { type: 'clear' }, on: mode === 'clear', hint: 'Hide the text and keep the background (press again to bring it back)' },
     { label: 'Slide', key: 'F2', action: { type: 'clear' }, on: mode === 'clear', hint: 'Hide the text and keep the background (press again to bring it back)' },
     { label: 'Media', key: 'F3', action: null, on: false, hint: 'Media layers are not available yet' },
-    { label: 'Props', key: 'F4', action: null, on: false, hint: 'Props are not available yet' },
-    { label: 'Audio', key: 'F5', action: null, on: false, hint: 'Audio is not available yet' }
+    {
+      label: 'Props',
+      key: 'F4',
+      action: snapshot.activePropId ? { type: 'prop/show', id: null } : null,
+      on: false,
+      hint: snapshot.activePropId ? 'Hide the prop (name bar or logo) that is on screen' : 'No prop is on screen'
+    },
+    {
+      label: 'Audio',
+      key: 'F5',
+      action: snapshot.audio?.playing ? { type: 'audio/stop' } : null,
+      on: false,
+      hint: snapshot.audio?.playing ? 'Fade out and stop the music' : 'No music is playing'
+    }
   ];
 
   return (

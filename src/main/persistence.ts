@@ -2,12 +2,13 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFil
 import { dirname } from 'node:path';
 import { DEFAULT_WELCOME } from '../core/decks';
 import type { Cursor } from '../core/presenter';
-import { isMediaName, isVideoName } from '../core/media';
+import { isAudioName, isMediaName, isPictureName, isVideoName } from '../core/media';
+import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import { cleanTitle, isIsoDate, newService, START_CURSOR } from '../core/services';
 import type { ServiceRecord } from '../core/services';
 import { DEFAULT_BACKGROUND, isHexColor } from '../core/style';
 import { DEFAULT_PLANNED_MIN, EMPTY_TIMERS } from '../core/timers';
-import type { Background, CountdownState, MediaEntry, QuickMessage, ServiceTimers, SetlistItem, Welcome } from '../core/types';
+import type { AudioDevice, Background, CountdownState, MediaEntry, Prop, QuickMessage, ServiceTimers, SetlistItem, Welcome } from '../core/types';
 
 export interface StoredSong {
   readonly id: string;
@@ -38,6 +39,8 @@ export interface StoredSettings {
   readonly messages: readonly QuickMessage[];
   readonly media: readonly MediaEntry[];
   readonly showChords: boolean;
+  readonly props: readonly Prop[];
+  readonly audioDevice: AudioDevice | null;
 }
 
 export interface StoredData {
@@ -77,7 +80,7 @@ function isNum(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-const isPicture = (name: string): boolean => isMediaName(name) && !isVideoName(name);
+const isPicture = isPictureName;
 
 function parseBackground(raw: unknown): Background | null {
   if (!isRecord(raw)) return null;
@@ -193,12 +196,41 @@ function parseMedia(raw: unknown): MediaEntry[] {
   const out: MediaEntry[] = [];
   for (const m of raw as unknown[]) {
     if (isRecord(m) && typeof m.file === 'string' && isMediaName(m.file) && isNum(m.maxLuminance)) {
-      const kind = isVideoName(m.file) ? 'video' : 'image';
+      const kind = isVideoName(m.file) ? 'video' : isAudioName(m.file) ? 'audio' : 'image';
       const poster = kind === 'video' && typeof m.poster === 'string' && isPicture(m.poster) ? { poster: m.poster } : {};
-      out.push({ kind, file: m.file, ...poster, name: typeof m.name === 'string' ? m.name.slice(0, 60) : kind === 'video' ? 'Loop' : 'Picture', maxLuminance: Math.min(1, Math.max(0, m.maxLuminance)) });
+      const duration = kind === 'audio' && isNum(m.durationMs) && m.durationMs >= 0 ? { durationMs: Math.round(m.durationMs) } : {};
+      const fallback = kind === 'video' ? 'Loop' : kind === 'audio' ? 'Track' : 'Picture';
+      out.push({ kind, file: m.file, ...poster, ...duration, name: typeof m.name === 'string' ? m.name.slice(0, 60) : fallback, maxLuminance: Math.min(1, Math.max(0, m.maxLuminance)) });
     }
   }
   return out.slice(0, 200);
+}
+
+function parseProps(raw: unknown): Prop[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: Prop[] = [];
+  for (const p of raw as unknown[]) {
+    if (!isRecord(p) || typeof p.id !== 'string' || p.id === '') continue;
+    const candidate = {
+      id: p.id,
+      kind: p.kind as Prop['kind'],
+      name: typeof p.name === 'string' ? p.name : '',
+      title: typeof p.title === 'string' ? p.title : '',
+      subtitle: typeof p.subtitle === 'string' ? p.subtitle : '',
+      image: typeof p.image === 'string' ? p.image : null,
+      position: p.position as Prop['position'],
+      size: typeof p.size === 'number' ? p.size : 30
+    };
+    const clean = cleanProp(candidate, p.id, isPicture);
+    if (clean) out.push(clean);
+  }
+  return out.slice(0, MAX_PROPS);
+}
+
+function parseAudioDevice(raw: unknown): AudioDevice | null {
+  return isRecord(raw) && typeof raw.id === 'string' && raw.id !== '' && typeof raw.label === 'string'
+    ? { id: raw.id.slice(0, 200), label: raw.label.slice(0, 200) }
+    : null;
 }
 
 function parseWelcome(raw: unknown): Welcome {
@@ -280,7 +312,9 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
       defaultBackground: parseBackground(st.defaultBackground) ?? DEFAULT_BACKGROUND,
       messages: parseMessages(st.messages) ?? DEFAULT_MESSAGES,
       media: parseMedia(st.media),
-      showChords: st.showChords === true
+      showChords: st.showChords === true,
+      props: parseProps(st.props) ?? SAMPLE_PROPS,
+      audioDevice: parseAudioDevice(st.audioDevice)
     }
   };
 }

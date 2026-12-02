@@ -48,7 +48,8 @@ function randomAction(rand: () => number, model: AppModel, now: { ms: number }):
   const ids = {
     song: snap.songs.map((s) => s.id),
     item: snap.operator.outline.map((o) => o.itemId),
-    service: snap.services.map((s) => s.id)
+    service: snap.services.map((s) => s.id),
+    prop: snap.settings.props.map((p) => p.id)
   };
   const anyOr = (list: readonly string[]): string => (list.length > 0 && rand() < 0.85 ? pick(rand, list) : 'missing-id');
   const n = (max: number): number => Math.floor(rand() * max) - 1;
@@ -62,7 +63,7 @@ function randomAction(rand: () => number, model: AppModel, now: { ms: number }):
     { kind: 'video' as const, file: 'v-1.webm', poster: null, maxLuminance: rand() }
   ]);
   now.ms += Math.floor(rand() * 90_000);
-  const roll = Math.floor(rand() * 52);
+  const roll = Math.floor(rand() * 64);
   switch (roll) {
     case 0: case 1: case 2: case 3: return { type: 'next' };
     case 4: case 5: return { type: 'prev' };
@@ -110,7 +111,18 @@ function randomAction(rand: () => number, model: AppModel, now: { ms: number }):
     case 48: return { type: 'share/stop' };
     case 49: return { type: 'share/audio', audio: rand() < 0.5 };
     case 50: return { type: 'share/volume', volume: pick(rand, [-5, 0, 0.3, 1, 9, Number.NaN]) };
-    default: return { type: 'share/ended', reason: pick(rand, ['', 'Closed', 'r'.repeat(500)]) };
+    case 51: return { type: 'share/ended', reason: pick(rand, ['', 'Closed', 'r'.repeat(500)]) };
+    case 52: return { type: 'audio/play', file: pick(rand, ['t-1.mp3', 't-2.wav', 'nope.mp3', '../x.mp3']) };
+    case 53: return { type: 'audio/toggle' };
+    case 54: return { type: 'audio/stop' };
+    case 55: return { type: 'audio/volume', volume: pick(rand, [-1, 0.4, 3, Number.NaN]) };
+    case 56: return { type: 'audio/loop', loop: rand() < 0.5 };
+    case 57: return { type: 'audio/ended', reason: pick(rand, [null, '', 'broke']) };
+    case 58: return { type: 'audio/device', device: pick(rand, [null, { id: 'dev', label: 'Speakers' }, { id: '', label: 'x' }]) };
+    case 59: case 60: return { type: 'prop/save', prop: { id: pick(rand, ['', 'p-speaker', 'missing']), kind: pick(rand, ['text', 'logo', 'bad'] as const) as 'text', name: pick(rand, ['', 'Guest']), title: pick(rand, ['', 'Anna']), subtitle: pick(rand, ['', 'Leader']), image: pick(rand, [null, 'logo-1.png', 't-1.mp3', '../x.png']), position: pick(rand, ['top-left', 'centre', 'nowhere'] as const) as 'centre', size: n(120) } };
+    case 61: return { type: 'prop/show', id: rand() < 0.25 ? null : anyOr(ids.prop) };
+    case 62: return rand() < 0.3 ? { type: 'prop/delete', id: anyOr(ids.prop) } : { type: 'prop/show', id: anyOr(ids.prop) };
+    default: return { type: 'media/remove', file: pick(rand, ['t-1.mp3', 'abc-1.png', 'v-1.webm']) };
   }
 }
 
@@ -143,6 +155,14 @@ function checkInvariants(model: AppModel, step: string): void {
     expect(op.song.slides.filter((s) => s.current).length, step).toBeLessThanOrEqual(1);
     expect(op.song.slides.length, step).toBeGreaterThan(0);
   }
+  // Music and props always refer to things that exist.
+  if (snap.audio) {
+    expect(snap.audio.volume, step).toBeGreaterThanOrEqual(0);
+    expect(snap.audio.volume, step).toBeLessThanOrEqual(1);
+    expect(snap.settings.media.some((m) => m.kind === 'audio' && m.file === snap.audio?.file), step).toBe(true);
+  }
+  expect(snap.activePropId === null || snap.settings.props.some((p) => p.id === snap.activePropId), step).toBe(true);
+  expect(snap.settings.props.length, step).toBeLessThanOrEqual(30);
   // Everything the windows receive must be plain data.
   expect(() => JSON.stringify(snap), step).not.toThrow();
   expect(() => JSON.stringify(model.stageView()), step).not.toThrow();
@@ -164,8 +184,10 @@ describe('AppModel stress test', () => {
           () => undefined
         );
       const model = make();
+      model.addMedia({ kind: 'audio', file: 't-1.mp3', name: 'One', durationMs: 1000, maxLuminance: 0 });
+      model.addMedia({ kind: 'audio', file: 't-2.wav', name: 'Two', durationMs: 2000, maxLuminance: 0 });
 
-      const reached = { shared: false, items: 0, services: 0, songs: 0, undo: false, live: false, countdown: false, loops: 0 };
+      const reached = { played: false, propShown: false, shared: false, items: 0, services: 0, songs: 0, undo: false, live: false, countdown: false, loops: 0 };
       for (let step = 0; step < 1500; step++) {
         const action = randomAction(rand, model, now);
         const label = `seed ${seed} step ${step}: ${JSON.stringify(action).slice(0, 160)}`;
@@ -178,6 +200,8 @@ describe('AppModel stress test', () => {
         reached.undo ||= s.canUndo && s.canRedo;
         reached.live ||= s.operator.screen.kind === 'lyrics';
         reached.shared ||= s.operator.screen.kind === 'share';
+        reached.played ||= s.audio?.playing === true;
+        reached.propShown ||= s.activePropId !== null;
         reached.countdown ||= s.operator.outline.some((o) => o.itemKind === 'countdown');
         if (s.settings.defaultBackground.kind === 'video') reached.loops++;
       }
@@ -189,6 +213,8 @@ describe('AppModel stress test', () => {
       expect(reached.undo).toBe(true);
       expect(reached.live).toBe(true);
       expect(reached.shared).toBe(true);
+      expect(reached.played).toBe(true);
+      expect(reached.propShown).toBe(true);
       expect(reached.countdown).toBe(true);
 
       // What is on disk loads back into an identical library, setlist and settings.

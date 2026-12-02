@@ -9,14 +9,15 @@ import type { Display } from 'electron';
 import { CHANNELS } from '../core/ipc';
 import type { AppAction, MenuCommand, OutputName } from '../core/ipc';
 import { convertSongFile } from '../core/importers';
-import { isMediaName, VIDEO_EXTENSIONS } from '../core/media';
+import { AUDIO_EXTENSIONS, isMediaName, VIDEO_EXTENSIONS } from '../core/media';
 import type { PresenterCommand } from '../core/presenter';
 import { buildRemoteUrl, pickLanAddress } from '../core/remote';
 import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, MediaRef, RemoteInfo } from '../core/types';
+import { AudioHost } from './audioHost';
 import { findPassage } from './bible';
 import { installShareHandler, listShareSources, webContentsOfFrame } from './share';
-import { importImage, importVideo, MEDIA_EXTENSIONS } from './media';
+import { importAudio, importImage, importVideo, MEDIA_EXTENSIONS } from './media';
 import { buildMenu } from './menu';
 import { AppModel } from './model';
 import { lockDown, OutputWindow } from './outputWindow';
@@ -41,6 +42,7 @@ let model: AppModel;
 let remote: RemoteServer | null = null;
 let operator: BrowserWindow | null = null;
 let projector: OutputWindow;
+let audioHost: AudioHost;
 let stage: OutputWindow;
 let notice: string | null = null;
 let lastRemoteUrl: string | null = null;
@@ -83,6 +85,8 @@ function snapshot(): AppSnapshot {
   const info = remoteInfo();
   lastRemoteUrl = info.url;
   return {
+    audio: parts.audio,
+    activePropId: parts.activePropId,
     share: parts.share,
     timers: parts.timers,
     activeMessageId: parts.activeMessageId,
@@ -146,6 +150,7 @@ function pushAll(): void {
   }
   projector?.push();
   projector?.send(CHANNELS.shareStatus, model.shareStatus());
+  audioHost?.push();
   stage?.push();
   remote?.broadcast();
 }
@@ -261,6 +266,23 @@ async function pickImage(): Promise<MediaRef | null> {
   }
 }
 
+async function pickAudio(): Promise<MediaRef | null> {
+  const paths = await chooseFiles(
+    pickerOptions('Choose a track', ['openFile'], [{ name: 'Audio (MP3, WAV, OGG, M4A, FLAC)', extensions: [...AUDIO_EXTENSIONS] }])
+  );
+  const path = paths[0];
+  if (!path) return null;
+  try {
+    const ref = await importAudio(path, mediaDir);
+    model.addMedia(ref);
+    return ref;
+  } catch (error) {
+    notice = error instanceof Error ? error.message : 'That track could not be used.';
+    pushAll();
+    return null;
+  }
+}
+
 async function pickVideo(): Promise<MediaRef | null> {
   const paths = await chooseFiles(
     pickerOptions('Choose a looping video', ['openFile'], [{ name: 'Videos (MP4 or WebM)', extensions: [...VIDEO_EXTENSIONS] }])
@@ -291,6 +313,15 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.importFiles, () => importFiles());
   ipcMain.handle(CHANNELS.pickImage, () => pickImage());
   ipcMain.handle(CHANNELS.pickVideo, () => pickVideo());
+  ipcMain.handle(CHANNELS.pickAudio, () => pickAudio());
+  ipcMain.handle(CHANNELS.audioDevices, () => audioHost.devices());
+  ipcMain.handle(CHANNELS.getAudioStatus, () => model.audioStatus());
+  // The hidden player says how far through the track it is; pass it on to the operator window.
+  ipcMain.on(CHANNELS.audioProgress, (_e, positionMs: unknown, durationMs: unknown) => {
+    if (typeof positionMs === 'number' && typeof durationMs === 'number' && operator && !operator.isDestroyed()) {
+      operator.webContents.send(CHANNELS.audioProgressOut, { positionMs, durationMs });
+    }
+  });
   ipcMain.handle(CHANNELS.shareSources, async () => {
     try {
       const open = projector.status();
@@ -432,7 +463,13 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     // Nothing may use the camera, microphone or screen, except the projector page capturing the screen the operator chose.
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback((permission as string) === 'display-capture' && projector.ownsWebContents(wc)));
-    session.defaultSession.setPermissionCheckHandler((wc, permission) => (permission as string) === 'display-capture' && projector.ownsWebContents(wc));
+    // Naming the speakers needs the media permission check to pass. That only reveals device names; asking for the
+    // microphone or camera is still refused above, and nothing in the app ever asks.
+    session.defaultSession.setPermissionCheckHandler(
+      (wc, permission) =>
+        ((permission as string) === 'display-capture' && projector.ownsWebContents(wc)) ||
+        (permission === 'media' && (audioHost.owns(wc) || (wc !== null && BrowserWindow.fromWebContents(wc) !== null)))
+    );
     mediaDir = join(app.getPath('userData'), 'media');
     registerMedia();
 
@@ -443,6 +480,7 @@ if (!app.requestSingleInstanceLock()) {
       pushAll
     );
     makeOutputs();
+    audioHost = new AudioHost(PRELOAD, () => model.audioStatus(), CHANNELS.audioStatus);
     installShareHandler(session.defaultSession, {
       getShare: () => model.shareStatus().share,
       isProjectorFrame: (frame) => projector.ownsWebContents(webContentsOfFrame(frame))
@@ -450,6 +488,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     await startRemote();
     createOperator();
+    audioHost.start();
 
     const displaysChanged = (): void => {
       projector.onDisplaysChanged();

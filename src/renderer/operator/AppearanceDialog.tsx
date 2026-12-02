@@ -25,7 +25,8 @@ export function AppearanceDialog({ settings, dispatch, onClose }: AppearanceDial
       lines: welcomeLines({ text, image }),
       image,
       style: styleFor(background),
-      message: null
+      message: null,
+      prop: null
     }),
     [text, image, background]
   );

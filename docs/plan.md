@@ -7,7 +7,7 @@ Stack: Electron + React + TypeScript (strict, no `any`) + Vite. Vitest for tests
 ## Layout
 
 - `src/core/` pure TypeScript, no Electron or React: song parsing (plain and ChordPro, with chord positions), slide splitting (Reflow), Bible references and lookup (`bible.ts`), prose splitting, setlist items and slide order (`decks.ts`, `setlist.ts`), timers (`timers.ts`), backgrounds and contrast maths (`style.ts`), saved services (`services.ts`), OpenLP and FreeShow importers (`importers.ts`), presenter state machine, views for the operator, projector and stage display, remote command validation, shared types. Unit-tested.
-- `src/main/` Electron main process: `model.ts` (single source of truth, undo and redo, timers; no Electron imports, tested), `persistence.ts` (atomic JSON save with backup, upgrades old save files), `outputWindow.ts` (projector and stage display windows), `menu.ts` (native menu bar), `media.ts` (picture and video import), `bible.ts` (loads the bundled Bible file), `remoteServer.ts` and `remotePage.ts` (phone remote), `main.ts`, `preload.ts`.
+- `src/main/` Electron main process: `model.ts` (single source of truth, undo and redo, timers; no Electron imports, tested), `persistence.ts` (atomic JSON save with backup, upgrades old save files), `outputWindow.ts` (projector and stage display windows), `menu.ts` (native menu bar), `media.ts` (picture, video and audio import), `audioHost.ts` (the hidden background-music player window), `share.ts` (screen capture), `bible.ts` (loads the bundled Bible file), `remoteServer.ts` and `remotePage.ts` (phone remote), `main.ts`, `preload.ts`.
 - `src/renderer/` React. `operator/` is the operator window, `projector/` the projector, `stage/` the stage display, `shared/` the stage drawing, auto-fit text and QR code.
 - `scripts/make-icon.js` draws the app icon from SVG (run by `npm run dist`); `build/` holds the generated icon files.
 - `scripts/build-bible.js` converts the World English Bible USFM files into `resources/bible/web.json` (bundled, 3.9 MB). `scripts/seed-sample.js` fills a sample service for demos.
@@ -47,14 +47,15 @@ Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, test
 5. Welcome slide, other item types, backgrounds, saved services, stage display. Done.
 6. r2 re-skin, countdown and messages, drag reorder, undo and redo, importers. Done.
 7. Reflow, chords on the stage display, Scripture, video loop backgrounds, stability tests and safety nets. Done.
-8. Share a screen or window, with computer sound, onto the projector. Done (this session).
-Later: Xalt bridge (on hold until the app is proven stable), audio, props, ProPresenter importer, chord transposing.
+8. Share a screen or window, with computer sound, onto the projector. Done.
+9. Background music (Audio) and Props (name bars and logos over the slides). Done (this session).
+Later: Xalt bridge (on hold until the app is proven stable), ProPresenter importer, chord transposing.
 
 ## Status
 
 Last updated: 2 Dec 2026.
 
-- Lint, typecheck and 165 tests pass, including randomised stress tests of the model (7,500 random actions across 5 seeds) and of the parsers, which found and fixed three real bugs (a malformed background reset the default; reading text lost leading punctuation; abbreviations like "e.g." gained a space). Production build and installer build work, and the packaged app starts.
+- Lint, typecheck and 181 tests pass, including randomised stress tests of the model (7,500 random actions across 5 seeds) and of the parsers, which found and fixed three real bugs (a malformed background reset the default; reading text lost leading punctuation; abbreviations like "e.g." gained a space). Production build and installer build work, and the packaged app starts.
 - Checked by script against the running app (no real screens used): the r2 layout at 1440 x 900 with a mixed service, thumbnails over backgrounds, countdown running, quick message on the projector view, Alt + arrow reordering of slides and playlist items, undo, the Messages dialog, and the stage display and projector pages in hidden windows. The exe icon was extracted and checked.
 - Also checked by script this session: Bible lookups in the real and the packaged app, the Scripture dialog, a generated WebM imported and played through the app's media address with seeking, bad video files refused and cleaned up, the chords view on the stage display, and the projector recovering by itself from a deliberately broken slide.
 - NOT yet checked on real hardware: the projector on a second screen, the stage display on a third screen, unplug and replug, a real phone and the QR scan, drag with a real mouse, picture backgrounds through a real projector, importing real OpenLP and FreeShow files, the Windows firewall prompt. Zac tests these at home (list below).
@@ -76,7 +77,9 @@ Last updated: 2 Dec 2026.
 13. Scripture: Browser, Scripture. Try John 3:16, Psalm 46:1-3, 10-11 and 1 Cor 13. Add one to the service and step through the slides.
 14. Loops: in the media bin choose Import loop and pick a short MP4 or WebM (a phone video or a stock loop). Click it, then check on the projector that it plays, repeats without a gap, and the words are easy to read. Try a very bright clip and a very long one.
 15. Share: open YouTube or a hymn video in Chrome, drag that tab out into its own window, then in the bin choose Share, pick that window, leave Computer sound ticked and press Start sharing. Check the picture fills the projector, the sound comes from the projector PC at the Volume you set, and there is no echo. Press B (blank): picture and sound should stop at once. Press S: it should come straight back. Close the Chrome window: the slides should return with a message. Check you cannot pick the projector's own screen.
-16. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
+16. Audio: in the bin choose Audio, Import track, pick an MP3, and click it. Check it fades in, the Pause and Stop buttons fade it out, Repeat loops it, and the Volume slider works. Choose your PA or HDMI output in the Output list and check the music comes from there. Then share a video (item 15) and check its sound comes out of the same device.
+17. Props: open the Props tab, edit the sample name bar, press it, and check it appears bottom-left on the projector over the slide, and hides with F4. Make a logo prop from a PNG and place it in a corner. Check Blank hides both.
+18. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
 
 ## Tracker
 
@@ -101,11 +104,13 @@ Built
 - Scripture: World English Bible search by reference (book names, abbreviations, ranges, lists, cross-chapter), added as a Reading
 - Video loops (MP4, WebM): import, poster frame, automatic contrast, plays on the projector, shown in the media bin and the background picker
 - Share a screen or window onto the projector with computer sound (Share tab in the bin, S key, toolbar button); Blank, Logo and Clear always cover it; falls back to the slides if the source closes
+- Background music: import MP3, WAV, OGG, M4A or FLAC (checked by decoding), play from the Audio tab with fade in and out, repeat, volume and a choice of output device; plays from a hidden player so it keeps going whatever the projector does; F5 fades it out
+- Props: name bars (lower thirds) and logos over the slides, set up in the Props tab, shown one at a time, hidden with F4; Blank hides them with the slide
 - Safety nets: error boundaries on every window, randomised stress tests, defensive loading of saved data
 - Installer: `npm run dist` makes `release/X-Presenter-Setup-0.0.1.exe` (per-user, no admin, unsigned so SmartScreen warns: More info, then Run anyway)
 
 Stubbed (shown in the design, switched off or explained in the app)
-- Media / Props / Audio clear buttons and layers, Audio and Props tabs in the bin
+- The Media clear button and layer (F3)
 - "Clear All" and "Clear Slide" currently do the same thing: hide the text and keep the background
 
 Planned

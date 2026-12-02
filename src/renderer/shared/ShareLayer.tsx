@@ -65,6 +65,14 @@ export function ShareLayer({ status }: ShareLayerProps): React.JSX.Element | nul
     if (wantsAudio && stream && stream.getAudioTracks().length === 0) void begin(true);
   }, [wantsAudio, begin]);
 
+  // The shared sound comes out of the device chosen in the Audio tab (an unknown device falls back to the default).
+  const device = status.outputDevice;
+  useEffect(() => {
+    const video = videoRef.current as (HTMLVideoElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+    if (!video?.setSinkId) return;
+    void video.setSinkId(device ?? '').catch(() => video.setSinkId?.('').catch(() => undefined));
+  }, [device, startedAt]);
+
   // Volume and mute follow the controls. Sound is silent unless the share is the picture on screen.
   useEffect(() => {
     const video = videoRef.current;

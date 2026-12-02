@@ -43,7 +43,7 @@ export function BackgroundPicker({ value, onChange, inheritLabel, inheritedFrom 
   const mode = modeOf(value);
   const effective = value ?? inheritedFrom;
   const style = useMemo(() => styleFor(effective), [effective]);
-  const view = useMemo(() => ({ kind: 'lyrics' as const, message: null, ...SAMPLE, style }), [style]);
+  const view = useMemo(() => ({ kind: 'lyrics' as const, message: null, prop: null, ...SAMPLE, style }), [style]);
 
   const choose = (next: Mode): void => {
     if (next === mode) return;

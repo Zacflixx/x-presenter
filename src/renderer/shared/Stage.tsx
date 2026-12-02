@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { SlideView, StageStyle } from '../../core/types';
+import type { PropView, SlideView, StageStyle } from '../../core/types';
 import { FitText } from './FitText';
 import type { FitResult } from './FitText';
 
@@ -39,14 +39,33 @@ export function Backdrop({ style, playVideo = false }: { style: StageStyle; play
   );
 }
 
+/** A name bar or a logo drawn over the slide. Sizes follow the screen, so it looks the same on any projector. */
+function PropBox({ prop }: { prop: PropView }): React.JSX.Element {
+  if (prop.kind === 'logo') {
+    return (
+      <div className={`prop prop-logo pos-${prop.position}`} style={{ width: `cqw` }}>
+        {prop.image ? <img src={mediaUrl(prop.image)} alt="" /> : null}
+      </div>
+    );
+  }
+  return (
+    <div className={`prop prop-text pos-${prop.position}`} style={{ maxWidth: `cqw` }}>
+      {prop.title ? <div className="prop-title">{prop.title}</div> : null}
+      {prop.subtitle ? <div className="prop-subtitle">{prop.subtitle}</div> : null}
+    </div>
+  );
+}
+
 function Frame({
   style,
   message,
+  prop,
   animate,
   children
 }: {
   style: StageStyle;
   message: string | null;
+  prop: PropView | null;
   animate: boolean;
   children?: React.ReactNode;
 }): React.JSX.Element {
@@ -58,6 +77,7 @@ function Frame({
     >
       <Backdrop style={style} playVideo={animate} />
       <div className="stage-content">{children}</div>
+      {prop ? <PropBox prop={prop} /> : null}
       {message ? <div className="stage-message">{message}</div> : null}
     </div>
   );
@@ -109,16 +129,16 @@ export function Stage({ view, onFit, animate = false }: StageProps): React.JSX.E
       </div>
     );
   }
-  if (view.kind === 'clear') return <Frame style={view.style} message={view.message} animate={animate} />;
+  if (view.kind === 'clear') return <Frame style={view.style} message={view.message} prop={view.prop} animate={animate} />;
   if (view.kind === 'logo') {
     return (
-      <Frame style={view.style} message={view.message} animate={animate}>
+      <Frame style={view.style} message={view.message} prop={view.prop} animate={animate}>
         <TextWithPicture lines={view.lines} image={view.image} onFit={onFit} logo />
       </Frame>
     );
   }
   return (
-    <Frame style={view.style} message={view.message} animate={animate}>
+    <Frame style={view.style} message={view.message} prop={view.prop} animate={animate}>
       <TextWithPicture lines={view.lines} image={view.image} onFit={onFit} />
     </Frame>
   );

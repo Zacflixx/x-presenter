@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:f
 import { basename, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BrowserWindow, nativeImage } from 'electron';
-import { MAX_VIDEO_BYTES, VIDEO_EXTENSIONS } from '../core/media';
+import { AUDIO_EXTENSIONS, MAX_AUDIO_BYTES, MAX_VIDEO_BYTES, VIDEO_EXTENSIONS } from '../core/media';
 import { luminanceOfRgb } from '../core/style';
 import type { MediaRef } from '../core/types';
 
@@ -162,5 +162,65 @@ export async function importVideo(sourcePath: string, mediaDir: string): Promise
   } catch {
     rmSync(target, { force: true });
     throw new Error('That video could not be played. Try an MP4 (H.264) or a WebM file.');
+  }
+}
+
+// ---------- audio tracks ----------
+
+/** Runs in a hidden page: loads the track and reports how long it is. It must actually decode, not just have the right name. */
+const AUDIO_PROBE_SCRIPT = `(async (src) => {
+  const a = new Audio();
+  a.preload = 'auto';
+  await new Promise((resolve, reject) => {
+    a.onloadedmetadata = resolve;
+    a.onerror = () => reject(new Error('decode'));
+    a.src = src;
+  });
+  if (!Number.isFinite(a.duration) || a.duration <= 0 || a.duration > 14400) throw new Error('duration');
+  return { duration: a.duration };
+})`;
+
+async function probeAudio(path: string): Promise<number> {
+  const win = new BrowserWindow({
+    show: false,
+    width: 200,
+    height: 100,
+    webPreferences: { webSecurity: false, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+  });
+  try {
+    await win.loadURL('data:text/html;charset=utf-8,<html><body></body></html>');
+    const run = win.webContents.executeJavaScript(`${AUDIO_PROBE_SCRIPT}(${JSON.stringify(pathToFileURL(path).toString())})`) as Promise<{ duration: number }>;
+    const timeout = new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('timeout')), 30000));
+    return Math.round((await Promise.race([run, timeout])).duration * 1000);
+  } finally {
+    win.destroy();
+  }
+}
+
+/**
+ * Copies an audio track into the media folder and checks that it plays and how long it is.
+ * Throws a short message if it cannot be used.
+ */
+export async function importAudio(sourcePath: string, mediaDir: string): Promise<MediaRef> {
+  const ext = extname(sourcePath).slice(1).toLowerCase();
+  if (!AUDIO_EXTENSIONS.includes(ext)) throw new Error('That is not an MP3, WAV, OGG, M4A or FLAC file.');
+  let size: number;
+  try {
+    size = statSync(sourcePath).size;
+  } catch {
+    throw new Error('That track could not be read.');
+  }
+  if (size > MAX_AUDIO_BYTES) throw new Error('That track is too large (over 200 MB).');
+
+  mkdirSync(mediaDir, { recursive: true });
+  const file = `${randomUUID()}.${ext}`;
+  const target = join(mediaDir, file);
+  copyFileSync(sourcePath, target);
+  try {
+    const durationMs = await probeAudio(target);
+    return { kind: 'audio', file, durationMs, name: basename(sourcePath, extname(sourcePath)).slice(0, 60) || 'Track', maxLuminance: 0 };
+  } catch {
+    rmSync(target, { force: true });
+    throw new Error('That track could not be played. Try an MP3 or WAV file.');
   }
 }

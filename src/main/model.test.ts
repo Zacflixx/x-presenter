@@ -544,7 +544,7 @@ describe('AppModel: sharing a screen or window', () => {
 
   it('starts a share, takes it, and lets the audience screen go back to the slide', () => {
     const { model } = makeModel();
-    expect(model.shareStatus()).toEqual({ share: null, showing: false });
+    expect(model.shareStatus()).toEqual({ share: null, showing: false, outputDevice: null });
     expect(model.dispatch(start)).toBeNull();
     expect(model.shareStatus()).toMatchObject({ showing: true, share: { name: 'Hymn video - Chrome', audio: true, volume: 0.8 } });
     expect(model.projectorView()).toEqual({ kind: 'share', name: 'Hymn video - Chrome', audio: true });
@@ -578,7 +578,7 @@ describe('AppModel: sharing a screen or window', () => {
     const { model } = makeModel();
     model.dispatch(start);
     model.dispatch({ type: 'share/stop' });
-    expect(model.shareStatus()).toEqual({ share: null, showing: false });
+    expect(model.shareStatus()).toEqual({ share: null, showing: false, outputDevice: null });
     expect(model.snapshot().operator.mode).toBe('live');
 
     model.dispatch(start);
@@ -611,6 +611,170 @@ describe('AppModel: sharing a screen or window', () => {
     const again = makeModel(store).model;
     expect(again.shareStatus().share).toBeNull();
     expect(again.snapshot().operator.mode).toBe('logo');
+  });
+});
+describe('AppModel: background music', () => {
+  const track = { kind: 'audio', file: 'song-1.mp3', name: 'Quiet piano', durationMs: 180000, maxLuminance: 0 } as const;
+  const loaded = (): ReturnType<typeof makeModel>['model'] => {
+    const { model } = makeModel();
+    model.addMedia(track);
+    return model;
+  };
+
+  it('plays a track, pauses, resumes, stops with a rewind, and loops', () => {
+    const model = loaded();
+    expect(model.audioStatus()).toEqual({ audio: null, device: null });
+    expect(model.dispatch({ type: 'audio/play', file: 'song-1.mp3' })).toBeNull();
+    const first = model.audioStatus().audio;
+    expect(first).toMatchObject({ file: 'song-1.mp3', name: 'Quiet piano', durationMs: 180000, playing: true, loop: false });
+
+    model.dispatch({ type: 'audio/toggle' });
+    expect(model.audioStatus().audio?.playing).toBe(false);
+    expect(model.audioStatus().audio?.nonce).toBe(first?.nonce); // pausing keeps the place
+    model.dispatch({ type: 'audio/toggle' });
+    expect(model.audioStatus().audio?.playing).toBe(true);
+
+    model.dispatch({ type: 'audio/loop', loop: true });
+    model.dispatch({ type: 'audio/volume', volume: 9 });
+    expect(model.audioStatus().audio).toMatchObject({ loop: true, volume: 1 });
+
+    model.dispatch({ type: 'audio/stop' });
+    const stopped = model.audioStatus().audio;
+    expect(stopped?.playing).toBe(false);
+    expect(stopped?.nonce).toBeGreaterThan(first?.nonce ?? 0); // a new nonce tells the player to go back to the start
+  });
+
+  it('keeps the volume and repeat choice when another track starts, and refuses unknown tracks', () => {
+    const model = loaded();
+    model.addMedia({ kind: 'audio', file: 'song-2.wav', name: 'Second', durationMs: 1000, maxLuminance: 0 });
+    model.dispatch({ type: 'audio/play', file: 'song-1.mp3' });
+    model.dispatch({ type: 'audio/volume', volume: 0.3 });
+    model.dispatch({ type: 'audio/loop', loop: true });
+    model.dispatch({ type: 'audio/play', file: 'song-2.wav' });
+    expect(model.audioStatus().audio).toMatchObject({ file: 'song-2.wav', volume: 0.3, loop: true, playing: true });
+    expect(model.dispatch({ type: 'audio/play', file: 'nope.mp3' })).toMatch(/could not be found/);
+    expect(model.dispatch({ type: 'audio/play', file: 'song-1.mp4' })).toMatch(/could not be found/);
+    expect(model.audioStatus().audio?.file).toBe('song-2.wav'); // a bad request changes nothing
+  });
+
+  it('says so when there is nothing to play, and ignores controls with no track', () => {
+    const { model } = makeModel();
+    expect(model.dispatch({ type: 'audio/toggle' })).toMatch(/No track is loaded/);
+    for (const a of [{ type: 'audio/stop' }, { type: 'audio/volume', volume: 0.5 }, { type: 'audio/loop', loop: true }] as const) {
+      expect(model.dispatch(a)).toBeNull();
+    }
+    expect(model.audioStatus().audio).toBeNull();
+  });
+
+  it('handles the player reporting the end of a track or a failure', () => {
+    const model = loaded();
+    model.dispatch({ type: 'audio/play', file: 'song-1.mp3' });
+    const before = model.audioStatus().audio?.nonce ?? 0;
+    expect(model.dispatch({ type: 'audio/ended', reason: null })).toBeNull(); // a normal finish is not a problem
+    expect(model.audioStatus().audio).toMatchObject({ playing: false });
+    expect(model.audioStatus().audio?.nonce).toBeGreaterThan(before);
+    model.dispatch({ type: 'audio/play', file: 'song-1.mp3' });
+    expect(model.dispatch({ type: 'audio/ended', reason: 'That track could not be played.' })).toBe('That track could not be played.');
+    expect(model.dispatch({ type: 'audio/ended', reason: '  ' })).toBe('The track could not be played.');
+  });
+
+  it('forgets a removed track, remembers the output device, and never saves what is playing', () => {
+    const store = new MemoryPersistence();
+    const first = makeModel(store).model;
+    first.addMedia(track);
+    first.dispatch({ type: 'audio/play', file: 'song-1.mp3' });
+    first.dispatch({ type: 'audio/device', device: { id: 'abc123', label: 'Headphones' } });
+    expect(first.audioStatus().device).toBe('abc123');
+    expect(first.shareStatus().outputDevice).toBe('abc123'); // shared sound uses the same speakers
+    first.flush();
+
+    const again = makeModel(store).model;
+    expect(again.audioStatus()).toEqual({ audio: null, device: 'abc123' });
+    expect(again.appSettings().media).toEqual([{ ...track }]);
+    expect(again.appSettings().audioDevice).toEqual({ id: 'abc123', label: 'Headphones' });
+    again.dispatch({ type: 'audio/device', device: null });
+    expect(again.audioStatus().device).toBeNull();
+
+    again.dispatch({ type: 'audio/play', file: 'song-1.mp3' });
+    again.dispatch({ type: 'media/remove', file: 'song-1.mp3' });
+    expect(again.audioStatus().audio).toBeNull();
+  });
+
+  it('never lets an audio file be used as a picture', () => {
+    const model = loaded();
+    model.dispatch({ type: 'settings/welcome', welcome: { text: 'Hi', image: 'song-1.mp3' } });
+    expect(model.appSettings().welcome.image).toBeNull();
+    const before = model.appSettings().defaultBackground;
+    model.dispatch({ type: 'settings/background', background: { kind: 'image', file: 'song-1.mp3', maxLuminance: 0.2 } });
+    expect(model.appSettings().defaultBackground).toEqual(before);
+  });
+});
+
+describe('AppModel: props over the slides', () => {
+  const nameBar = { id: '', kind: 'text', name: 'Guest', title: 'Anna Lee', subtitle: 'Youth leader', image: null, position: 'bottom-left', size: 35 } as const;
+
+  it('starts with a sample prop, shows one at a time, and hides it with blank', () => {
+    const { model } = makeModel();
+    const sample = model.appSettings().props[0];
+    expect(sample?.kind).toBe('text');
+    model.dispatch({ type: 'next' });
+    expect(model.projectorView()).toMatchObject({ kind: 'lyrics', prop: null });
+
+    model.dispatch({ type: 'prop/show', id: sample?.id ?? '' });
+    expect(model.snapshot().activePropId).toBe(sample?.id);
+    expect(model.projectorView()).toMatchObject({ prop: { kind: 'text', title: sample?.title, position: 'bottom-left' } });
+    model.dispatch({ type: 'clear' });
+    expect(model.projectorView()).toMatchObject({ kind: 'clear', prop: { kind: 'text' } }); // the prop stays over a cleared slide
+    model.dispatch({ type: 'blank' });
+    expect(model.projectorView()).toEqual({ kind: 'blank' }); // blank hides everything
+    model.dispatch({ type: 'blank' });
+    model.dispatch({ type: 'prop/show', id: null });
+    expect(model.projectorView()).toMatchObject({ prop: null });
+    model.dispatch({ type: 'prop/show', id: 'missing' });
+    expect(model.snapshot().activePropId).toBeNull();
+  });
+
+  it('adds, edits and deletes props, and keeps them after a restart', () => {
+    const store = new MemoryPersistence();
+    const { model } = makeModel(store);
+    model.dispatch({ type: 'prop/save', prop: nameBar });
+    const added = model.appSettings().props.find((p) => p.title === 'Anna Lee');
+    expect(added).toMatchObject({ name: 'Guest', size: 35 });
+    expect(added?.id).not.toBe('');
+
+    model.dispatch({ type: 'prop/save', prop: { ...nameBar, id: added?.id ?? '', title: 'Anna Lee-Smith', size: 999 } });
+    const edited = model.appSettings().props.filter((p) => p.name === 'Guest');
+    expect(edited).toHaveLength(1);
+    expect(edited[0]).toMatchObject({ title: 'Anna Lee-Smith', size: 60 });
+
+    model.dispatch({ type: 'prop/show', id: added?.id ?? '' });
+    expect(makeModel(store).model.appSettings().props.some((p) => p.title === 'Anna Lee-Smith')).toBe(true);
+    expect(makeModel(store).model.snapshot().activePropId).toBeNull(); // a prop never shows by itself after a restart
+
+    model.dispatch({ type: 'prop/delete', id: added?.id ?? '' });
+    expect(model.snapshot().activePropId).toBeNull();
+    expect(model.appSettings().props.some((p) => p.name === 'Guest')).toBe(false);
+  });
+
+  it('refuses props that make no sense, and limits how many there are', () => {
+    const { model } = makeModel();
+    expect(model.dispatch({ type: 'prop/save', prop: { ...nameBar, title: '', subtitle: '' } })).toMatch(/needs some words/);
+    expect(model.dispatch({ type: 'prop/save', prop: { ...nameBar, kind: 'logo', image: null } })).toMatch(/needs some words/);
+    expect(model.dispatch({ type: 'prop/save', prop: { ...nameBar, kind: 'logo', image: '../evil.png' } })).toMatch(/needs some words/);
+    for (let i = 0; i < 40; i++) model.dispatch({ type: 'prop/save', prop: { ...nameBar, title: `Person ${i}` } });
+    expect(model.appSettings().props.length).toBeLessThanOrEqual(30);
+    expect(model.dispatch({ type: 'prop/save', prop: nameBar })).toMatch(/too many props/);
+    // Editing an existing prop still works when the list is full.
+    const first = model.appSettings().props[0];
+    expect(model.dispatch({ type: 'prop/save', prop: { ...nameBar, id: first?.id ?? '', title: 'Changed' } })).toBeNull();
+  });
+
+  it('shows a logo prop with its picture', () => {
+    const { model } = makeModel();
+    model.dispatch({ type: 'prop/save', prop: { ...nameBar, kind: 'logo', image: 'logo-1.png', position: 'top-right', size: 12 } });
+    const logo = model.appSettings().props.find((p) => p.kind === 'logo');
+    model.dispatch({ type: 'prop/show', id: logo?.id ?? '' });
+    expect(model.projectorView()).toMatchObject({ prop: { kind: 'logo', image: 'logo-1.png', position: 'top-right', size: 12, title: '' } });
   });
 });
 describe('persistence', () => {

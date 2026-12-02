@@ -9,7 +9,7 @@ import '../styles.css';
 function ProjectorApp(): React.JSX.Element {
   // Black until the first picture arrives (a few milliseconds), never a flash of the wrong slide.
   const [view, setView] = useState<SlideView>({ kind: 'blank' });
-  const [share, setShare] = useState<ShareStatus>({ share: null, showing: false });
+  const [share, setShare] = useState<ShareStatus>({ share: null, showing: false, outputDevice: null });
 
   useEffect(() => {
     let cancelled = false;

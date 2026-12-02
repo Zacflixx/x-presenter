@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { AppAction } from '../../core/ipc';
 import { BUILT_IN_BACKGROUNDS, sameBackground, styleFor } from '../../core/style';
-import type { AppSnapshot, Background } from '../../core/types';
+import type { AppSnapshot, Background, Prop } from '../../core/types';
 import { mediaUrl } from '../shared/Stage';
 import { Icon } from './Icons';
+import { AudioPanel } from './AudioPanel';
+import { PropsPanel } from './PropsPanel';
 import { SharePanel } from './SharePanel';
 
 type Tab = 'backgrounds' | 'media' | 'audio' | 'props' | 'share';
@@ -13,6 +15,7 @@ interface MediaBinProps {
   readonly dispatch: (action: AppAction) => void;
   readonly tab: Tab;
   readonly onTab: (tab: Tab) => void;
+  readonly onEditProp: (prop: Prop | null) => void;
 }
 
 export type { Tab as BinTab };
@@ -26,7 +29,7 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
 ];
 
 /** The strip along the bottom: built-in gradients and the pictures you have imported. */
-export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): React.JSX.Element {
+export function MediaBin({ snapshot, dispatch, tab, onTab, onEditProp }: MediaBinProps): React.JSX.Element {
   const { settings, operator } = snapshot;
   const [notice, setNotice] = useState<string | null>(null);
   const itemId = operator.song?.itemId ?? null;
@@ -64,8 +67,8 @@ export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): Rea
           </button>
         ))}
         <span className="spacer" />
-        {tab === 'share' ? (
-          <span className="muted2 bin-note">Screens and windows on this computer</span>
+        {tab === 'share' || tab === 'audio' || tab === 'props' ? (
+          <span className="muted2 bin-note">{tab === 'share' ? 'Screens and windows on this computer' : tab === 'audio' ? 'Background music, played on this computer' : 'Names and logos shown over the slides'}</span>
         ) : (
           <>
             <span className="muted2 bin-note" role="status">
@@ -170,9 +173,8 @@ export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): Rea
 
       {tab === 'share' ? <SharePanel snapshot={snapshot} dispatch={dispatch} /> : null}
 
-      {tab === 'audio' || tab === 'props' ? (
-        <p className="bin-empty muted2">{tab === 'audio' ? 'Audio playback' : 'Props'} is not available yet.</p>
-      ) : null}
+      {tab === 'audio' ? <AudioPanel snapshot={snapshot} dispatch={dispatch} /> : null}
+      {tab === 'props' ? <PropsPanel snapshot={snapshot} dispatch={dispatch} onEdit={onEditProp} /> : null}
     </section>
   );
 }
