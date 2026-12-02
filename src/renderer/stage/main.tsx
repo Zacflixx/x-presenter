@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { clockElapsedMs, formatClock } from '../../core/timers';
 import type { StageView } from '../../core/types';
 import { ChordLines, chordKey } from '../shared/ChordLines';
+import { ErrorBoundary } from '../shared/ErrorBoundary';
 import { FitText } from '../shared/FitText';
 import '../styles.css';
 
@@ -112,7 +113,9 @@ const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <StageApp />
+      <ErrorBoundary autoRetryMs={600} fallback={() => <div className="stage-display" />}>
+        <StageApp />
+      </ErrorBoundary>
     </StrictMode>
   );
 }

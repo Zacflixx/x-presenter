@@ -282,6 +282,9 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 .scaled-inner { position: absolute; top: 0; left: 0; transform-origin: top left; }
 .projector-body, .projector-body #root { background: #000; cursor: none; overflow: hidden; }
 .projector { width: 100vw; height: 100vh; }
+.projector-black { background: #000; }
+.crash { padding: 40px; max-width: 560px; margin: 10vh auto; display: flex; flex-direction: column; gap: 12px; }
+.crash h1 { font-size: 20px; }
 
 /* ---------- stage display (band and singers) ---------- */
 .stage-display { width: 100vw; height: 100vh; background: #08080a; color: #fff; display: grid; grid-template-rows: auto 3fr 2fr; padding: 2vh 3vw; gap: 2vh; }

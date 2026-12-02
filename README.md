@@ -40,6 +40,10 @@ Windows may ask to allow network access the first time. Allow it on private netw
 - **Services:** the Services button keeps any number of dated services. Create, rename, change the date, duplicate last week's, and switch between them. Songs are shared between services.
 - **Stage display:** the Stage chip puts the current slide very large, with the next slide below and the clocks, on another screen for the band and singers. It is optional.
 - **Countdowns and messages:** add a Countdown item for before the service and start it from Timers & messages. Quick messages such as "Please silence your phones" show along the bottom of the screen until you hide them.
+- **Reflow:** the Reflow button (or Edit, Reflow song) sets how many lines go on one slide for a song, with a preview.
+- **Chords:** turn on Chords in the toolbar to show ChordPro chords above the words on the stage display. The main screen never shows them.
+- **Scripture:** Browser, Scripture finds a passage in the World English Bible (public domain), for example John 3:16 or Psalm 46:1-3, and adds it as a reading.
+- **Loop backgrounds:** in the media bin, Import loop adds a short MP4 or WebM that plays behind the words on the projector. Text stays readable because a dark layer is added automatically.
 - **Undo and redo:** Ctrl+Z and Ctrl+Y undo song and setlist edits.
 - **Importing songs:** File, Import songs accepts plain text, ChordPro, OpenLP (.xml) and FreeShow (.show) files.
 
