@@ -28,7 +28,12 @@ export function ShareLayer({ status }: ShareLayerProps): React.JSX.Element | nul
     async (audio: boolean): Promise<void> => {
       stop();
       try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio });
+        // The captured sound is played back by this same page, so the capture would hear itself and echo.
+        // Echo cancellation removes that copy. (Measured: without it a short beep rings on for about two seconds.)
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: audio ? { echoCancellation: true, noiseSuppression: false, autoGainControl: false } : false
+        });
         streamRef.current = stream;
         const video = stream.getVideoTracks()[0];
         video?.addEventListener('ended', () => {
