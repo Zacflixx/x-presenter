@@ -44,6 +44,14 @@
       "icon": "build/icon.ico",
       "signExecutable": false
     },
+    "protocols": [
+      {
+        "name": "X-Presenter",
+        "schemes": [
+          "xpresenter"
+        ]
+      }
+    ],
     "nsis": {
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkLink, maskLink, parseFeed, planService, songKey, songSource } from './xalt';
+import { checkLink, maskLink, parseConnectUrl, parseFeed, planService, songKey, songSource } from './xalt';
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const feed = {
@@ -82,5 +82,46 @@ describe('checkLink', () => {
 describe('songKey', () => {
   it('ignores case and punctuation', () => {
     expect(songKey('  Test-Song! ')).toBe(songKey('test song'));
+  });
+});
+
+describe('parseConnectUrl', () => {
+  const hex = 'ab12'.repeat(16);
+  const good = `https://xaltteams.com/presenter/${hex}.json`;
+  const make = (link: string, extra = ''): string => `xpresenter://xalt?link=${encodeURIComponent(link)}${extra}`;
+
+  it('accepts the Xalt shape, with or without a service', () => {
+    expect(parseConnectUrl(make(good))).toEqual({ ok: true, link: good, host: 'xaltteams.com', serviceId: null });
+    expect(parseConnectUrl(make(good, '&service=svc_123-AB'))).toMatchObject({ ok: true, serviceId: 'svc_123-AB' });
+    expect(parseConnectUrl(make(`https://WWW.XaltTeams.com/presenter/${hex}.json`))).toMatchObject({ ok: true, host: 'www.xaltteams.com' });
+  });
+  it('accepts the site you already use, and only that extra site', () => {
+    const other = `https://staging.example.org/presenter/${hex}.json`;
+    expect(parseConnectUrl(make(other)).ok).toBe(false);
+    expect(parseConnectUrl(make(other), ['staging.example.org']).ok).toBe(true);
+  });
+  it('refuses anything that is not exactly that shape', () => {
+    const refused = [
+      'https://xaltteams.com/?link=x',
+      'xpresenter://evil?link=' + encodeURIComponent(good),
+      'xpresenter://xalt/extra?link=' + encodeURIComponent(good),
+      'xpresenter://xalt',
+      'xpresenter://xalt?link=',
+      make(`http://xaltteams.com/presenter/${hex}.json`),
+      make(`https://xaltteams.com.evil.com/presenter/${hex}.json`),
+      make(`https://evil.com/presenter/${hex}.json`),
+      make(`https://user:pw@xaltteams.com/presenter/${hex}.json`),
+      make(`https://xaltteams.com:8443/presenter/${hex}.json`),
+      make(`https://xaltteams.com/presenter/${hex}.json?x=1`),
+      make(`https://xaltteams.com/presenter/${hex}.json#x`),
+      make(`https://xaltteams.com/presenter/${hex.toUpperCase()}.json`),
+      make(`https://xaltteams.com/presenter/short.json`),
+      make(`https://xaltteams.com/other/${hex}.json`),
+      make(good, '&service=' + encodeURIComponent('a b')),
+      make(good, '&service=a&service=b'),
+      make(good) + '&link=' + encodeURIComponent(good),
+      'xpresenter://xalt?link=' + 'x'.repeat(3000)
+    ];
+    for (const r of refused) expect(parseConnectUrl(r).ok, r.slice(0, 80)).toBe(false);
   });
 });

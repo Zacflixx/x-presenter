@@ -57,6 +57,7 @@ Tick these off when you are home with the projector. Nothing here has been tried
 ## Xalt bridge (needs a real link)
 - [ ] Xalt: Your profile, X-Presenter link, Get my link. Paste it in File, Xalt setlist, Save and fetch.
 - [ ] Upcoming services are listed. Open one: the right songs, keys and cue notes appear and match Xalt.
+- [ ] Installed app only: in Xalt press Open in X-Presenter or Send to X-Presenter. X-Presenter comes forward (no second copy), asks Connect Xalt and fetch, then shows the service.
 - [ ] Fetch again: no duplicate service. A change made in Xalt arrives.
 - [ ] Forget link works.
 

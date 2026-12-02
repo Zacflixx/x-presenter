@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, screen, session } from 'electron';
 import { fetchXaltFeed } from './xaltFeed';
+import { parseConnectUrl } from '../core/xalt';
 import type { FeedResult } from '../core/xalt';
 import type { Display } from 'electron';
 import { CHANNELS } from '../core/ipc';
@@ -486,16 +487,111 @@ function makeOutputs(): void {
   });
 }
 
+// ---------- one-click connect from Xalt (xpresenter://xalt?link=...) ----------
+
+const PROTOCOL = 'xpresenter';
+let connecting = false;
+
+function showOperator(): void {
+  if (!operator || operator.isDestroyed()) return;
+  if (operator.isMinimized()) operator.restore();
+  operator.show();
+  operator.focus();
+}
+
+function hostOf(link: string | null): string | null {
+  try {
+    return link ? new URL(link).hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Xalt's "Open in X-Presenter" button. The address is checked strictly, the person is asked before a new or
+ * changed link is saved (a web page must never be able to point the app at another site on its own),
+ * then the setlist is fetched and, if Xalt named a service, that service is built.
+ */
+async function connectFromXalt(raw: string): Promise<void> {
+  showOperator();
+  if (connecting) return;
+  connecting = true;
+  try {
+    const current = model.xaltLink();
+    const parsed = parseConnectUrl(raw, [hostOf(current)].filter((h): h is string => h !== null));
+    if (!parsed.ok) {
+      notice = parsed.message;
+      pushAll();
+      return;
+    }
+    if (parsed.link !== current) {
+      const options = {
+        type: 'question' as const,
+        buttons: ['Connect and fetch', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+        title: 'Connect Xalt?',
+        message: 'Connect Xalt and fetch?',
+        detail:
+          `Xalt (${parsed.host}) wants to save a private setlist link in X-Presenter${current ? ', replacing the one you have' : ''}, and fetch your upcoming services.
+
+Only continue if you have just pressed a button in Xalt to open X-Presenter.`
+      };
+      const answer = operator && !operator.isDestroyed() ? await dialog.showMessageBox(operator, options) : await dialog.showMessageBox(options);
+      if (answer.response !== 0) {
+        notice = 'Xalt was not connected.';
+        pushAll();
+        return;
+      }
+      notice = model.dispatch({ type: 'xalt/link', link: parsed.link });
+      if (notice !== null) {
+        pushAll();
+        return;
+      }
+    }
+    const link = model.xaltLink();
+    if (link === null) return;
+    const result = await fetchXaltFeed(link, (url, init) => net.fetch(url, init));
+    if (!result.ok) {
+      notice = result.message;
+      pushAll();
+      return;
+    }
+    const service = parsed.serviceId === null ? null : (result.feed.services.find((s) => s.id === parsed.serviceId) ?? null);
+    if (service) {
+      notice = model.dispatch({ type: 'xalt/import', service });
+      pushAll();
+    } else {
+      // No service named, or it is not in the list: show the list as the Xalt window does.
+      notice = parsed.serviceId === null ? null : 'That service is not in your Xalt list. Choose one below.';
+      pushAll();
+      sendMenu('import-xalt');
+    }
+  } finally {
+    connecting = false;
+  }
+}
+
+function connectArgument(argv: readonly string[]): string | null {
+  return argv.find((a) => a.toLowerCase().startsWith(`${PROTOCOL}://`)) ?? null;
+}
+
 // ---------- start-up ----------
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (operator) {
-      if (operator.isMinimized()) operator.restore();
-      operator.focus();
-    }
+  // Only an installed copy registers itself for xpresenter:// links, so a development run never takes the link from the real app.
+  if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOL);
+  // A second launch (for example from a Xalt link) brings this window forward instead of opening another copy.
+  app.on('second-instance', (_event, argv) => {
+    showOperator();
+    const link = connectArgument(argv);
+    if (link) void connectFromXalt(link).catch((error: unknown) => console.error('Xalt connect failed', error));
+  });
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    if (model) void connectFromXalt(url).catch((error: unknown) => console.error('Xalt connect failed', error));
   });
 
   process.on('uncaughtException', (error) => console.error('Uncaught exception', error));
@@ -533,6 +629,8 @@ if (!app.requestSingleInstanceLock()) {
     await startRemote();
     createOperator();
     audioHost.start();
+    const launchLink = connectArgument(process.argv);
+    if (launchLink) void connectFromXalt(launchLink).catch((error: unknown) => console.error('Xalt connect failed', error));
 
     const displaysChanged = (): void => {
       projector.onDisplaysChanged();

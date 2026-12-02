@@ -42,8 +42,9 @@ To run from the project folder instead: open PowerShell there, run `npm install`
 
 1. In Xalt open **Your profile**, then **X-Presenter link**, then **Get my X-Presenter link**. It is shown once. Copy it. Do not share it: anyone with it can read your setlists.
 2. In X-Presenter: File, **Xalt setlist**. Paste the link and press **Save and fetch**.
-3. Press **Open in X-Presenter** next to the service you want. Fetch again to pick up changes: the same service and date is rebuilt, not copied.
-4. To stop using it, press **Forget link**. To replace it, make a new one in Xalt.
+3. Easier: in Xalt press **Open in X-Presenter** (Your profile) or **Send to X-Presenter** (a service page). X-Presenter asks once to connect, then fetches. This needs the installed app. The first time, make a new link in Xalt.
+4. Or press **Open in X-Presenter** next to the service you want in the list. Fetch again to pick up changes: the same service and date is rebuilt, not copied.
+5. To stop using it, press **Forget link**. To replace it, make a new one in Xalt.
 
 ## 7. Running a service
 

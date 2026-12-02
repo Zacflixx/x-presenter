@@ -186,3 +186,51 @@ export function songKey(title: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
+
+/** Hosts a one-click connect link may name. The site you already use is allowed too, so a test copy of Xalt still works. */
+export const XALT_HOSTS: readonly string[] = ['xaltteams.com', 'www.xaltteams.com'];
+
+export type ConnectResult =
+  | { readonly ok: true; readonly link: string; readonly host: string; readonly serviceId: string | null }
+  | { readonly ok: false; readonly message: string };
+
+/**
+ * Checks an xpresenter://xalt?link=<feed link>[&service=<id>] address, which Xalt's "Open in X-Presenter" button opens.
+ * Anything that is not exactly that shape is refused. The feed link must be https on a known Xalt host
+ * with the standard path and nothing extra, so a web page cannot point the app at another site.
+ */
+export function parseConnectUrl(raw: string, extraHosts: readonly string[] = []): ConnectResult {
+  const bad = (message: string): ConnectResult => ({ ok: false, message });
+  if (raw.length > 2000) return bad('That Xalt address was too long, so it was ignored.');
+  let outer: URL;
+  try {
+    outer = new URL(raw);
+  } catch {
+    return bad('That Xalt address could not be read.');
+  }
+  if (outer.protocol !== 'xpresenter:' || outer.hostname.toLowerCase() !== 'xalt' || (outer.pathname !== '' && outer.pathname !== '/')) {
+    return bad('That is not an address X-Presenter understands.');
+  }
+  const links = outer.searchParams.getAll('link');
+  const services = outer.searchParams.getAll('service');
+  if (links.length !== 1 || services.length > 1) return bad('That Xalt address was not in the expected form.');
+
+  let feed: URL;
+  try {
+    feed = new URL(links[0] ?? '');
+  } catch {
+    return bad('The link inside the Xalt address could not be read.');
+  }
+  const hosts = [...XALT_HOSTS, ...extraHosts].map((h) => h.toLowerCase());
+  const host = feed.hostname.toLowerCase();
+  if (feed.protocol !== 'https:' || feed.username !== '' || feed.password !== '' || feed.port !== '') {
+    return bad('The Xalt link must be a plain https address.');
+  }
+  if (!hosts.includes(host)) return bad('That link is not from Xalt, so it was refused.');
+  if (!/^\/presenter\/[0-9a-f]{64}\.json$/.test(feed.pathname) || feed.search !== '' || feed.hash !== '') {
+    return bad('That is not an X-Presenter link from Xalt.');
+  }
+  const serviceId = services[0] ?? null;
+  if (serviceId !== null && !/^[A-Za-z0-9_-]{1,80}$/.test(serviceId)) return bad('The service named in the Xalt address was not valid.');
+  return { ok: true, link: `https://${host}${feed.pathname}`, host, serviceId };
+}

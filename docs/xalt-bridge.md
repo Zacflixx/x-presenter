@@ -66,3 +66,16 @@ Follows Xalt's own rules: branch and pull request, migration with RLS tests appl
 
 - The Xalt side above.
 - A real end-to-end test against Xalt (X-Presenter is tested with an invented feed).
+
+## One-click connect (xpresenter://)
+
+Xalt's "Open in X-Presenter" and "Send to X-Presenter" buttons open `xpresenter://xalt?link=<url-encoded feed link>[&service=<Xalt service id>]`.
+
+X-Presenter:
+1. Accepts only that exact shape. The feed link must be https on `xaltteams.com` or `www.xaltteams.com` (or the host of the link already saved), no port, no credentials, no query or fragment, path `/presenter/<64 lower-case hex>.json`. Anything else is refused with a message and nothing is saved. The service id may only contain letters, digits, `_` and `-`.
+2. Asks "Connect Xalt and fetch?" before saving a new or changed link. The default button is Cancel. Nothing is asked when the link is the one already saved.
+3. Fetches the feed (no redirects, as before).
+4. With `service`, builds that service by its feed `id` (the same service and date is rebuilt, not copied). Without it, or if it is not in the list, the Xalt setlist window opens as before.
+5. If X-Presenter is already running, the window is brought forward and no second copy opens.
+
+Only the installed app registers the protocol (the installer does it, and the app also asserts it for the current user when packaged). A development run (`npm run dev`) does not, so it never takes the link from the installed copy. To test in development, start it with the URL as an argument: `npx electron . "xpresenter://xalt?link=..."`.
