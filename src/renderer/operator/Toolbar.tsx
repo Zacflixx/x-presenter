@@ -9,6 +9,7 @@ interface ToolbarProps {
   readonly snapshot: AppSnapshot;
   readonly dispatch: (action: AppAction) => void;
   readonly onEdit: () => void;
+  readonly onReflow: () => void;
 }
 
 interface Key {
@@ -20,7 +21,7 @@ interface Key {
 }
 
 /** The toolbar under the menu bar: view, blank and logo, the clear group, then screens and the phone. */
-export function Toolbar({ snapshot, dispatch, onEdit }: ToolbarProps): React.JSX.Element {
+export function Toolbar({ snapshot, dispatch, onEdit, onReflow }: ToolbarProps): React.JSX.Element {
   const { operator, displays, projector, stage, remote, canUndo, canRedo } = snapshot;
   const mode = operator.mode;
 
@@ -43,7 +44,7 @@ export function Toolbar({ snapshot, dispatch, onEdit }: ToolbarProps): React.JSX
         <button type="button" className="tb" onClick={onEdit} title="Edit the current item (Ctrl+E)">
           <Icon name="edit" size={14} /> Edit
         </button>
-        <button type="button" className="tb" disabled title="Reflow (re-splitting slides) is not available yet">
+        <button type="button" className="tb" disabled={operator.song?.itemKind !== 'song'} onClick={onReflow} title="Choose how many lines go on one slide for this song">
           Reflow
         </button>
       </div>
@@ -85,6 +86,17 @@ export function Toolbar({ snapshot, dispatch, onEdit }: ToolbarProps): React.JSX
           <Icon name="redo" size={14} />
         </button>
       </div>
+
+      <span className="tsep" aria-hidden="true" />
+      <button
+        type="button"
+        className={snapshot.settings.showChords ? 'tb on' : 'tb'}
+        aria-pressed={snapshot.settings.showChords}
+        title="Show chords above the lyrics on the stage display (the main screen never shows chords)"
+        onClick={() => dispatch({ type: 'settings/chords', show: !snapshot.settings.showChords })}
+      >
+        Chords
+      </button>
 
       <span className="spacer" />
 

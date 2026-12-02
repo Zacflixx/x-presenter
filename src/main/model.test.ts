@@ -367,6 +367,54 @@ describe('AppModel: countdown, clock and messages', () => {
   });
 });
 
+describe('AppModel: Reflow and chords', () => {
+  it('changes lines per slide for one song, keeps it after a restart, and can go back to the default', () => {
+    const store = new MemoryPersistence();
+    const { model } = makeModel(store);
+    const eight = Array.from({ length: 8 }, (_, i) => `Line ${i + 1}`).join('\n');
+    model.dispatch(song('Long Song', eight));
+    const saved = model.snapshot().songs.find((s) => s.title === 'Long Song');
+    if (!saved) throw new Error('missing song');
+    model.dispatch({ type: 'setlist/add', songId: saved.id });
+    const slides = (): number => model.operatorView().outline.find((o) => o.songId === saved.id)?.slideCount ?? 0;
+    expect(slides()).toBe(2);
+
+    model.dispatch({ type: 'song/reflow', id: saved.id, maxLines: 2 });
+    expect(slides()).toBe(4);
+    expect(model.getEditable(saved.id)?.maxLines).toBe(2);
+    expect(makeModel(store).model.operatorView().outline.find((o) => o.songId === saved.id)?.slideCount).toBe(4);
+
+    // Editing the text keeps the chosen setting.
+    model.dispatch({ type: 'song/save', id: saved.id, title: 'Long Song', source: `${eight}\nLine 9`, background: null });
+    expect(model.getEditable(saved.id)?.maxLines).toBe(2);
+
+    model.dispatch({ type: 'history/undo' });
+    model.dispatch({ type: 'song/reflow', id: saved.id, maxLines: null });
+    expect(model.getEditable(saved.id)?.maxLines).toBeNull();
+    expect(slides()).toBe(2);
+    expect(model.dispatch({ type: 'song/reflow', id: 'nope', maxLines: 3 })).toMatch(/could not be found/);
+  });
+
+  it('shows chords on the stage view only when the chords setting is on', () => {
+    const { model } = makeModel();
+    model.dispatch(song('Chord Song', '{title: Chord Song}\nVerse 1\nBe [D]Thou my [G]Vision\nOh [A]Lord'));
+    const id = model.snapshot().songs.find((s) => s.title === 'Chord Song')?.id ?? '';
+    model.dispatch({ type: 'setlist/add', songId: id });
+    model.dispatch({ type: 'jump', itemIndex: 1, sectionIndex: 0 });
+    expect(model.stageView().chords).toBeNull();
+    model.dispatch({ type: 'settings/chords', show: true });
+    expect(model.appSettings().showChords).toBe(true);
+    expect(model.stageView().chords?.[0]).toEqual([
+      { at: 3, name: 'D' },
+      { at: 11, name: 'G' }
+    ]);
+    // The projector never gets chords as chords: the audience sees plain lyrics.
+    expect(model.projectorView()).toMatchObject({ lines: ['Be Thou my Vision', 'Oh Lord'] });
+    model.dispatch({ type: 'jump', itemIndex: 0, sectionIndex: 0 });
+    expect(model.stageView().chords).toBeNull();
+  });
+});
+
 describe('AppModel: reordering', () => {
   it('moves setlist items to a position and slides within a song, for this service only', () => {
     const { model } = makeModel();

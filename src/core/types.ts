@@ -10,8 +10,22 @@ export type SectionKind =
   | 'outro'
   | 'other';
 
+/** A chord written above a lyric line, at a character position in that line. */
+export interface ChordMark {
+  readonly at: number;
+  readonly name: string;
+}
+
+/** One lyric line with the chords that go over it. */
+export interface TextLine {
+  readonly text: string;
+  readonly chords: readonly ChordMark[];
+}
+
 export interface Slide {
   readonly lines: readonly string[];
+  /** Chords for each line, in the same order as `lines`. Only present when the song has chords. */
+  readonly chords?: readonly (readonly ChordMark[])[];
   /** Picture shown above the text (used by the welcome slide). File name in the media folder. */
   readonly image?: string | null;
   /** The first line is replaced by the time left on this item's countdown. */
@@ -109,6 +123,8 @@ export interface Song {
   readonly sections: readonly Section[];
   readonly background?: Background;
   readonly itemKind?: ItemKind;
+  /** Most lines on one slide (Reflow). The default is used when this is not set. */
+  readonly maxLines?: number;
 }
 
 export type SongFormat = 'plain' | 'chordpro';
@@ -162,6 +178,8 @@ export interface LyricsView {
   readonly sectionLabel: string;
   readonly sectionKind: SectionKind;
   readonly lines: readonly string[];
+  /** Chords for each line, or null when the slide has none. */
+  readonly chords: readonly (readonly ChordMark[])[] | null;
   readonly image: string | null;
   readonly style: StageStyle;
   /** Position within the section. */
@@ -284,8 +302,11 @@ export interface StageView {
   readonly songTitle: string | null;
   readonly sectionLabel: string | null;
   readonly lines: readonly string[];
+  /** Chords over the current lines when "show chords" is on and the slide has them, otherwise null. */
+  readonly chords: readonly (readonly ChordMark[])[] | null;
   readonly nextLabel: string | null;
   readonly nextLines: readonly string[];
+  readonly nextChords: readonly (readonly ChordMark[])[] | null;
 }
 
 export interface SongSummary {
@@ -336,6 +357,8 @@ export interface AppSettings {
   readonly defaultBackground: Background;
   readonly messages: readonly QuickMessage[];
   readonly media: readonly MediaEntry[];
+  /** Show chords above the lyrics on the stage display. */
+  readonly showChords: boolean;
 }
 
 export interface AppSnapshot {

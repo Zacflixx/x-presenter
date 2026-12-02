@@ -9,6 +9,7 @@ export interface MenuContext {
   readonly stageOpen: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  readonly showChords: boolean;
   readonly operator: () => BrowserWindow | null;
   /** Ask the operator window to do something only it can do, such as open a dialog. */
   readonly send: (command: MenuCommand) => void;
@@ -68,6 +69,7 @@ export function buildMenu(ctx: MenuContext): Menu {
             { label: 'Countdown', click: () => ctx.send('add-countdown') }
           ]
         },
+        { label: 'Reflow song...', click: () => ctx.send('reflow') },
         { label: 'Quick messages...', click: () => ctx.send('open-messages') }
       ]
     },
@@ -75,6 +77,12 @@ export function buildMenu(ctx: MenuContext): Menu {
       label: 'View',
       submenu: [
         { label: 'Search songs', accelerator: 'CmdOrCtrl+K', click: () => ctx.send('focus-search') },
+        {
+          label: 'Show chords on the stage display',
+          type: 'checkbox',
+          checked: ctx.showChords,
+          click: () => ctx.act({ type: 'settings/chords', show: !ctx.showChords })
+        },
         { type: 'separator' },
         { role: 'resetZoom' },
         { role: 'zoomIn' },

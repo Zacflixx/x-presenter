@@ -1,4 +1,4 @@
-﻿import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { basename, extname, join } from 'node:path';
@@ -101,7 +101,7 @@ let menuKey = '';
 
 /** Rebuilds the menu bar when something it shows has changed (screens, undo and redo, open windows). */
 function updateMenu(snap: AppSnapshot): void {
-  const key = JSON.stringify([snap.displays.map((d) => d.id), snap.projector.open, snap.stage.open, snap.canUndo, snap.canRedo]);
+  const key = JSON.stringify([snap.displays.map((d) => d.id), snap.projector.open, snap.stage.open, snap.canUndo, snap.canRedo, snap.settings.showChords]);
   if (key === menuKey) return;
   menuKey = key;
   Menu.setApplicationMenu(
@@ -111,6 +111,7 @@ function updateMenu(snap: AppSnapshot): void {
       stageOpen: snap.stage.open,
       canUndo: snap.canUndo,
       canRedo: snap.canRedo,
+      showChords: snap.settings.showChords,
       operator: () => operator,
       send: sendMenu,
       act: handleAction,

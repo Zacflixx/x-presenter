@@ -1,4 +1,4 @@
-﻿import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DEFAULT_WELCOME } from '../core/decks';
 import type { Cursor } from '../core/presenter';
@@ -13,6 +13,7 @@ export interface StoredSong {
   readonly title: string;
   readonly source: string;
   readonly background?: Background;
+  readonly maxLines?: number;
 }
 
 export interface StoredScreen {
@@ -35,6 +36,7 @@ export interface StoredSettings {
   readonly defaultBackground: Background;
   readonly messages: readonly QuickMessage[];
   readonly media: readonly MediaEntry[];
+  readonly showChords: boolean;
 }
 
 export interface StoredData {
@@ -211,7 +213,15 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
     for (const s of raw.songs as unknown[]) {
       if (isRecord(s) && typeof s.id === 'string' && typeof s.title === 'string' && typeof s.source === 'string') {
         const background = parseBackground(s.background);
-        songs.push({ id: s.id, title: s.title, source: s.source, ...(background ? { background } : {}) });
+        const maxLines =
+          typeof s.maxLines === 'number' && Number.isInteger(s.maxLines) && s.maxLines >= 1 && s.maxLines <= 8 ? s.maxLines : undefined;
+        songs.push({
+          id: s.id,
+          title: s.title,
+          source: s.source,
+          ...(background ? { background } : {}),
+          ...(maxLines !== undefined ? { maxLines } : {})
+        });
       }
     }
   }
@@ -265,7 +275,8 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
       welcome: parseWelcome(st.welcome),
       defaultBackground: parseBackground(st.defaultBackground) ?? DEFAULT_BACKGROUND,
       messages: parseMessages(st.messages) ?? DEFAULT_MESSAGES,
-      media: parseMedia(st.media)
+      media: parseMedia(st.media),
+      showChords: st.showChords === true
     }
   };
 }

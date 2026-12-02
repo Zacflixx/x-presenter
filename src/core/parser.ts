@@ -1,7 +1,7 @@
 import { kindFromText, kindName, parseLabelLine } from './labels';
 import type { LabelInfo } from './labels';
-import { DEFAULT_MAX_LINES, splitIntoSlides } from './slides';
-import type { ParsedSong, Section, SectionKind, SongFormat } from './types';
+import { DEFAULT_MAX_LINES, splitLines } from './slides';
+import type { ChordMark, ParsedSong, Section, SectionKind, SongFormat, TextLine } from './types';
 
 export interface ParseOptions {
   /** Overrides any title found in the text. */
@@ -27,13 +27,45 @@ export function stripChords(line: string): string {
     .trim();
 }
 
+/**
+ * Splits a ChordPro line such as "Be [D]Thou my [G]Vision" into its words and the chords over them.
+ * Extra spaces are tidied, and each chord keeps its place in the tidied text.
+ * Square brackets that are not chords (such as "[softly]") stay in the text.
+ */
+export function splitChordLine(line: string): TextLine {
+  let text = '';
+  const chords: ChordMark[] = [];
+  let i = 0;
+  while (i < line.length) {
+    const ch = line.charAt(i);
+    if (ch === '[') {
+      const close = line.indexOf(']', i);
+      const inner = close === -1 ? '' : line.slice(i + 1, close);
+      if (close !== -1 && isChord(inner)) {
+        chords.push({ at: text.length, name: inner.trim() });
+        i = close + 1;
+        continue;
+      }
+    }
+    if (/\s/.test(ch)) {
+      if (text.length > 0 && !text.endsWith(' ')) text += ' ';
+    } else {
+      text += ch;
+    }
+    i++;
+  }
+  const trimmed = text.endsWith(' ') ? text.slice(0, -1) : text;
+  if (trimmed === '') return { text: '', chords: [] };
+  return { text: trimmed, chords: chords.map((c) => ({ at: Math.min(c.at, trimmed.length), name: c.name })) };
+}
+
 // ---------- block building ----------
 
 interface Block {
   label: LabelInfo | null;
   /** Kind to use when the label has to be invented. */
   kind: SectionKind;
-  paragraphs: string[][];
+  paragraphs: TextLine[][];
 }
 
 class BlockBuilder {
@@ -45,7 +77,7 @@ class BlockBuilder {
     this.current = { label, kind: label?.kind ?? kind, paragraphs: [[]] };
   }
 
-  addLine(line: string, defaultKind: SectionKind = 'verse'): void {
+  addLine(line: TextLine, defaultKind: SectionKind = 'verse'): void {
     if (!this.current) this.start(null, defaultKind);
     const block = this.current;
     if (!block) return;
@@ -106,7 +138,7 @@ function blocksToSections(blocks: readonly Block[], maxLines: number): Section[]
       counts[block.kind] = n;
       label = block.kind === 'verse' || n > 1 ? `${kindName(block.kind)} ${n}` : kindName(block.kind);
     }
-    const slides = block.paragraphs.flatMap((p) => splitIntoSlides(p, maxLines));
+    const slides = block.paragraphs.flatMap((p) => splitLines(p, maxLines));
     if (slides.length === 0) continue;
     sections.push({ id: `s${sections.length}`, label, kind: block.kind, slides });
   }
@@ -128,7 +160,7 @@ function parsePlain(lines: readonly string[]): Block[] {
       builder.start(label);
       continue;
     }
-    builder.addLine(t);
+    builder.addLine({ text: t, chords: [] });
   }
   builder.close();
   return builder.blocks;
@@ -236,8 +268,8 @@ function parseChordPro(lines: readonly string[]): ChordProResult {
         continue;
       }
     }
-    const lyric = stripChords(t);
-    if (lyric === '') continue;
+    const lyric = splitChordLine(t);
+    if (lyric.text === '') continue;
     builder.addLine(lyric, env?.kind ?? 'verse');
   }
   builder.close();

@@ -14,6 +14,9 @@ export interface FitResult {
 
 interface FitTextProps {
   readonly lines: readonly string[];
+  /** Replaces the plain text (used for lyrics with chords). contentKey must change when it does. */
+  readonly content?: React.ReactNode;
+  readonly contentKey?: string;
   /** Smallest / largest font size as a fraction of the box height. Defaults match 40 pt and 104 pt on 1080p. */
   readonly minPerHeight?: number;
   readonly maxPerHeight?: number;
@@ -30,6 +33,8 @@ export const LINE_HEIGHT = 1.28;
  */
 export function FitText({
   lines,
+  content,
+  contentKey,
   minPerHeight = MIN_PT / 1080,
   maxPerHeight = MAX_PT / 1080,
   onFit
@@ -78,9 +83,10 @@ export function FitText({
 
   // Re-fit when the words change, not when a new array with the same words arrives.
   const text = lines.join('\n');
+  const refitKey = contentKey ?? text;
   useLayoutEffect(() => {
     fit();
-  }, [text, fit]);
+  }, [refitKey, fit]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -93,7 +99,7 @@ export function FitText({
   return (
     <div ref={boxRef} className="fit-box">
       <div ref={textRef} className="fit-text">
-        {text}
+        {content ?? text}
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ import {
 } from '../core/services';
 import type { ServiceRecord } from '../core/services';
 import { addDraft, addSong, moveItem, moveTo, removeItem, removeSong, setCue, setOrder, updateItem } from '../core/setlist';
+import { clampLines } from '../core/slides';
 import { DEFAULT_BACKGROUND } from '../core/style';
 import {
   anyRunning,
@@ -89,6 +90,7 @@ interface SongRecord {
   readonly title: string;
   readonly source: string;
   readonly background?: Background;
+  readonly maxLines?: number;
 }
 
 /** What undo and redo restore: the songs, and the items of the service that was open. */
@@ -105,6 +107,7 @@ const HISTORY_LIMIT = 100;
 function isUndoable(action: AppAction): boolean {
   switch (action.type) {
     case 'song/save':
+    case 'song/reflow':
     case 'song/delete':
     case 'setlist/add':
     case 'setlist/remove':
@@ -156,7 +159,7 @@ export class AppModel {
   ) {
     const stored = persistence.load();
     if (stored) {
-      for (const s of stored.songs) this.putSong(s.id, s.title, s.source, s.background);
+      for (const s of stored.songs) this.putSong(s.id, s.title, s.source, s.background, s.maxLines);
       this.services = [...stored.services];
       this.currentId = stored.currentServiceId;
       this.settings = stored.settings;
@@ -169,7 +172,8 @@ export class AppModel {
         welcome: { text: 'Welcome', image: null },
         defaultBackground: DEFAULT_BACKGROUND,
         messages: DEFAULT_MESSAGES,
-        media: []
+        media: [],
+        showChords: false
       };
       const sample = this.putSong(deps.newId(), 'Amazing Grace', SAMPLE_SOURCE);
       const service = newService(deps.newId(), 'Sunday Service', this.today());
@@ -234,7 +238,8 @@ export class AppModel {
       welcome: this.settings.welcome,
       defaultBackground: this.settings.defaultBackground,
       messages: this.settings.messages,
-      media: this.settings.media
+      media: this.settings.media,
+      showChords: this.settings.showChords
     };
   }
 
@@ -265,12 +270,12 @@ export class AppModel {
   }
 
   stageView(): StageView {
-    return buildStageView(this.operatorView(), this.current().timers.clock);
+    return buildStageView(this.operatorView(), this.current().timers.clock, this.settings.showChords);
   }
 
   getEditable(id: string): EditableSong | null {
     const s = this.records.get(id);
-    return s ? { id, title: s.title, source: s.source, background: s.background ?? null } : null;
+    return s ? { id, title: s.title, source: s.source, background: s.background ?? null, maxLines: s.maxLines ?? null } : null;
   }
 
   getItem(itemId: string): SetlistItem | null {
@@ -423,6 +428,20 @@ export class AppModel {
         this.saveNow();
         break;
       }
+      case 'song/reflow': {
+        const record = this.records.get(action.id);
+        if (!record) {
+          problem = 'That song could not be found.';
+          break;
+        }
+        this.putSong(action.id, record.title, record.source, record.background, action.maxLines === null ? undefined : clampLines(action.maxLines));
+        this.afterItemsChange();
+        break;
+      }
+      case 'settings/chords':
+        this.settings = { ...this.settings, showChords: action.show };
+        this.saveNow();
+        break;
       case 'media/remove':
         this.settings = { ...this.settings, media: this.settings.media.filter((m) => m.file !== action.file) };
         this.saveNow();
@@ -491,7 +510,7 @@ export class AppModel {
   private restore(entry: HistoryEntry): void {
     this.songs.clear();
     this.records = new Map();
-    for (const [id, r] of entry.records) this.putSong(id, r.title, r.source, r.background);
+    for (const [id, r] of entry.records) this.putSong(id, r.title, r.source, r.background, r.maxLines);
     if (entry.serviceId === this.currentId) this.replaceCurrent({ items: [...entry.items] });
     this.afterItemsChange();
   }
@@ -540,8 +559,8 @@ export class AppModel {
     return ok(bg.from) && ok(bg.to) ? bg : null;
   }
 
-  private putSong(id: string, title: string, source: string, background?: Background): Song {
-    const parsed = parseSong(source, { title });
+  private putSong(id: string, title: string, source: string, background?: Background, maxLines?: number): Song {
+    const parsed = parseSong(source, { title, ...(maxLines !== undefined ? { maxLinesPerSlide: maxLines } : {}) });
     const song: Song = {
       id,
       title: parsed.title,
@@ -549,10 +568,16 @@ export class AppModel {
       key: parsed.key,
       source,
       sections: parsed.sections,
-      ...(background ? { background } : {})
+      ...(background ? { background } : {}),
+      ...(maxLines !== undefined ? { maxLines } : {})
     };
     this.songs.set(id, song);
-    this.records.set(id, { title: song.title, source, ...(background ? { background } : {}) });
+    this.records.set(id, {
+      title: song.title,
+      source,
+      ...(background ? { background } : {}),
+      ...(maxLines !== undefined ? { maxLines } : {})
+    });
     return song;
   }
 
@@ -560,7 +585,7 @@ export class AppModel {
     const parsed = parseSong(source, { title });
     if (parsed.sections.length === 0) return 'That song has no lyrics, so it was not saved.';
     const songId = id !== null && this.songs.has(id) ? id : this.deps.newId();
-    this.putSong(songId, title, source, this.cleanBackground(background) ?? undefined);
+    this.putSong(songId, title, source, this.cleanBackground(background) ?? undefined, this.records.get(songId)?.maxLines);
     this.afterItemsChange();
     return null;
   }
@@ -699,7 +724,8 @@ export class AppModel {
       id,
       title: s.title,
       source: s.source,
-      ...(s.background ? { background: s.background } : {})
+      ...(s.background ? { background: s.background } : {}),
+      ...(s.maxLines !== undefined ? { maxLines: s.maxLines } : {})
     }));
     return { songs, services: this.services, currentServiceId: this.currentId, settings: this.settings };
   }

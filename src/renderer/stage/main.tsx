@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { clockElapsedMs, formatClock } from '../../core/timers';
 import type { StageView } from '../../core/types';
+import { ChordLines, chordKey } from '../shared/ChordLines';
 import { FitText } from '../shared/FitText';
 import '../styles.css';
 
@@ -11,8 +12,10 @@ const EMPTY: StageView = {
   songTitle: null,
   sectionLabel: null,
   lines: [],
+  chords: null,
   nextLabel: null,
-  nextLines: []
+  nextLines: [],
+  nextChords: null
 };
 
 const MODE_NOTE: Record<StageView['mode'], string | null> = {
@@ -66,7 +69,17 @@ function StageApp(): React.JSX.Element {
       </header>
       <section className="sd-current" aria-label="Current slide">
         {view.lines.length > 0 ? (
-          <FitText lines={view.lines} minPerHeight={0.04} maxPerHeight={0.14} />
+          view.chords ? (
+            <FitText
+              lines={view.lines}
+              content={<ChordLines lines={view.lines} chords={view.chords} />}
+              contentKey={chordKey(view.lines, view.chords)}
+              minPerHeight={0.04}
+              maxPerHeight={0.1}
+            />
+          ) : (
+            <FitText lines={view.lines} minPerHeight={0.04} maxPerHeight={0.14} />
+          )
         ) : (
           <p className="sd-empty">Waiting for the first slide</p>
         )}
@@ -75,7 +88,17 @@ function StageApp(): React.JSX.Element {
         <div className="sd-next-label">NEXT{view.nextLabel ? ` · ${view.nextLabel}` : ''}</div>
         <div className="sd-next-text">
           {view.nextLines.length > 0 ? (
-            <FitText lines={view.nextLines} minPerHeight={0.04} maxPerHeight={0.1} />
+            view.nextChords ? (
+              <FitText
+                lines={view.nextLines}
+                content={<ChordLines lines={view.nextLines} chords={view.nextChords} />}
+                contentKey={chordKey(view.nextLines, view.nextChords)}
+                minPerHeight={0.035}
+                maxPerHeight={0.1}
+              />
+            ) : (
+              <FitText lines={view.nextLines} minPerHeight={0.04} maxPerHeight={0.1} />
+            )
           ) : (
             <p className="sd-empty">End of service</p>
           )}

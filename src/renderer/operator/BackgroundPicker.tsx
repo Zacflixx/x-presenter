@@ -20,6 +20,7 @@ const SAMPLE: Omit<LyricsView, 'style'> = {
   sectionLabel: 'Verse 1',
   sectionKind: 'verse',
   lines: ['Amazing grace, how sweet the sound,', 'That saved a wretch like me'],
+  chords: null,
   image: null,
   slideNumber: 1,
   slideCount: 1,

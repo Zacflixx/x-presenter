@@ -9,6 +9,7 @@ import { BrowserPanel } from './BrowserPanel';
 import { MediaBin } from './MediaBin';
 import type { BinTab } from './MediaBin';
 import { MessagesDialog } from './MessagesDialog';
+import { ReflowDialog } from './ReflowDialog';
 import { RightPanel } from './RightPanel';
 import { ServicesDialog } from './ServicesDialog';
 import { SlideGrid } from './SlideGrid';
@@ -60,12 +61,13 @@ export function App(): React.JSX.Element {
   const [servicesOpen, setServicesOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [messagesOpen, setMessagesOpen] = useState(false);
+  const [reflowSongId, setReflowSongId] = useState<string | null>(null);
   const [itemEditor, setItemEditor] = useState<ItemEditorTarget | null>(null);
   const [binTab, setBinTab] = useState<BinTab>('backgrounds');
   const searchRef = useRef<HTMLInputElement>(null);
   const binRef = useRef<HTMLDivElement>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
-  const dialogOpen = editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
+  const dialogOpen = reflowSongId !== null || editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
   const dialogOpenRef = useRef(false);
 
   useEffect(() => {
@@ -100,6 +102,13 @@ export function App(): React.JSX.Element {
     else editItem(song.itemId);
   }, [openEditor, editItem]);
 
+  /** Reflow works on the song of the selected item. */
+  const reflowCurrent = useCallback(() => {
+    const song = snapshotRef.current?.operator.song;
+    const outline = snapshotRef.current?.operator.outline.find((o) => o.itemId === song?.itemId);
+    if (outline?.songId) setReflowSongId(outline.songId);
+  }, []);
+
   // Commands from the native menu bar.
   useEffect(() => {
     return window.xp.onMenu((command) => {
@@ -125,6 +134,9 @@ export function App(): React.JSX.Element {
         case 'edit-current':
           editCurrent();
           break;
+        case 'reflow':
+          reflowCurrent();
+          break;
         case 'shortcuts':
           setShortcutsOpen(true);
           break;
@@ -138,7 +150,7 @@ export function App(): React.JSX.Element {
         }
       }
     });
-  }, [openEditor, editCurrent]);
+  }, [openEditor, editCurrent, reflowCurrent]);
 
   // Keyboard control for the operator. Typing in a field, or having a dialog open, turns it off.
   useEffect(() => {
@@ -240,7 +252,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="app">
-      <Toolbar snapshot={snapshot} dispatch={dispatch} onEdit={editCurrent} />
+      <Toolbar snapshot={snapshot} dispatch={dispatch} onEdit={editCurrent} onReflow={reflowCurrent} />
       {snapshot.notice ? (
         <div className="toast" role="alert">
           {snapshot.notice}
@@ -295,6 +307,7 @@ export function App(): React.JSX.Element {
       {appearanceOpen ? (
         <AppearanceDialog settings={snapshot.settings} dispatch={dispatch} onClose={() => setAppearanceOpen(false)} />
       ) : null}
+      {reflowSongId ? <ReflowDialog songId={reflowSongId} dispatch={dispatch} onClose={() => setReflowSongId(null)} /> : null}
       {messagesOpen ? <MessagesDialog messages={snapshot.settings.messages} dispatch={dispatch} onClose={() => setMessagesOpen(false)} /> : null}
       {itemEditor ? (
         <ItemEditor

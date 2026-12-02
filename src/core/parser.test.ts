@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseLabelLine, shortLabel } from './labels';
-import { detectFormat, parseSong, stripChords } from './parser';
-import { splitIntoSlides } from './slides';
+import { detectFormat, parseSong, splitChordLine, stripChords } from './parser';
+import { clampLines, splitIntoSlides } from './slides';
 import { AMAZING_GRACE_PLAIN, BE_THOU_MY_VISION_CHORDPRO } from './testSongs';
 
 describe('splitIntoSlides', () => {
@@ -86,6 +86,61 @@ describe('parseSong (plain lyrics)', () => {
     expect(parseSong('﻿Verse 1\r\nHello\r\nWorld').sections[0]?.slides[0]?.lines).toEqual(['Hello', 'World']);
     expect(parseSong('').sections).toEqual([]);
     expect(parseSong('   \n\n').title).toBe('Untitled song');
+  });
+});
+
+describe('chord positions', () => {
+  it('keeps each chord at the place it was written, in the tidied text', () => {
+    expect(splitChordLine('Be [D]Thou my [G]Vision')).toEqual({
+      text: 'Be Thou my Vision',
+      chords: [
+        { at: 3, name: 'D' },
+        { at: 11, name: 'G' }
+      ]
+    });
+    expect(splitChordLine('[G]Amazing  [C]grace ').chords).toEqual([
+      { at: 0, name: 'G' },
+      { at: 8, name: 'C' }
+    ]);
+    expect(splitChordLine('Mid[Am7]word')).toEqual({ text: 'Midword', chords: [{ at: 3, name: 'Am7' }] });
+  });
+  it('leaves other brackets alone, drops chord-only lines, and clamps a chord at the end', () => {
+    expect(splitChordLine('Hello [softly] there').text).toBe('Hello [softly] there');
+    expect(splitChordLine('[G] [C] [D]')).toEqual({ text: '', chords: [] });
+    expect(splitChordLine('Amen [G]')).toEqual({ text: 'Amen', chords: [{ at: 4, name: 'G' }] });
+  });
+  it('carries chords onto the slides, only when the song has chords', () => {
+    const song = parseSong('{title: T}\nVerse 1\nBe [D]Thou my [G]Vision\nPlain line\n');
+    const slide = song.sections[0]?.slides[0];
+    expect(slide?.lines).toEqual(['Be Thou my Vision', 'Plain line']);
+    expect(slide?.chords?.[0]).toEqual([
+      { at: 3, name: 'D' },
+      { at: 11, name: 'G' }
+    ]);
+    expect(slide?.chords?.[1]).toEqual([]);
+    expect(parseSong('Verse 1\nNo chords here\n').sections[0]?.slides[0]).not.toHaveProperty('chords');
+  });
+});
+
+describe('lines per slide (Reflow)', () => {
+  const eight = Array.from({ length: 8 }, (_, i) => `Line ${i + 1}`).join('\n');
+  it('changes how many slides a section makes', () => {
+    expect(parseSong(eight).sections[0]?.slides).toHaveLength(2);
+    expect(parseSong(eight, { maxLinesPerSlide: 2 }).sections[0]?.slides).toHaveLength(4);
+    expect(parseSong(eight, { maxLinesPerSlide: 8 }).sections[0]?.slides).toHaveLength(1);
+    expect(parseSong(eight, { maxLinesPerSlide: 1 }).sections[0]?.slides.every((s) => s.lines.length === 1)).toBe(true);
+  });
+  it('keeps chords with their lines when slides are re-split', () => {
+    const source = Array.from({ length: 4 }, (_, i) => `[G]Line ${i + 1}`).join('\n');
+    const slides = parseSong(source, { maxLinesPerSlide: 2 }).sections[0]?.slides ?? [];
+    expect(slides).toHaveLength(2);
+    expect(slides.map((s) => s.chords?.length)).toEqual([2, 2]);
+  });
+  it('limits the setting to a sensible range', () => {
+    expect(clampLines(0)).toBe(1);
+    expect(clampLines(99)).toBe(8);
+    expect(clampLines(3.4)).toBe(3);
+    expect(clampLines(Number.NaN)).toBe(4);
   });
 });
 

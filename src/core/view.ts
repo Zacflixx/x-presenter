@@ -75,6 +75,7 @@ function frameToLyrics(
     sectionLabel: section.label,
     sectionKind: section.kind,
     lines: linesOf(slide, item, extras),
+    chords: slide.chords ?? null,
     image: slide.image ?? null,
     style: styleOf(song, extras),
     slideNumber: frame.slideIndex + 1,
@@ -268,15 +269,17 @@ export function buildOperatorView(
 }
 
 /** What the band and singers see: the current slide big, and what comes next. */
-export function buildStageView(view: OperatorView, clock: ClockState): StageView {
+export function buildStageView(view: OperatorView, clock: ClockState, showChords = false): StageView {
   return {
     clock,
     mode: view.mode,
     songTitle: view.current?.songTitle ?? null,
     sectionLabel: view.current?.sectionLabel ?? null,
     lines: view.current?.lines ?? [],
+    chords: showChords ? (view.current?.chords ?? null) : null,
     nextLabel: view.next ? `${view.next.sectionLabel} · ${view.next.songTitle}` : null,
-    nextLines: view.next?.lines ?? []
+    nextLines: view.next?.lines ?? [],
+    nextChords: showChords ? (view.next?.chords ?? null) : null
   };
 }
 

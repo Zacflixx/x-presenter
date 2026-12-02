@@ -37,6 +37,7 @@ export type MenuCommand =
   | 'open-services'
   | 'open-appearance'
   | 'open-messages'
+  | 'reflow'
   | 'edit-current'
   | 'shortcuts'
   | 'focus-search'
@@ -61,6 +62,9 @@ export type AppAction =
       readonly background: Background | null;
     }
   | { readonly type: 'song/delete'; readonly id: string }
+  /** Reflow: how many lines go on one slide. Null goes back to the default. */
+  | { readonly type: 'song/reflow'; readonly id: string; readonly maxLines: number | null }
+  | { readonly type: 'settings/chords'; readonly show: boolean }
   | { readonly type: 'setlist/add'; readonly songId: string }
   | { readonly type: 'setlist/remove'; readonly itemId: string }
   | { readonly type: 'setlist/move'; readonly itemId: string; readonly delta: -1 | 1 }
@@ -102,6 +106,8 @@ export interface EditableSong {
   readonly title: string;
   readonly source: string;
   readonly background: Background | null;
+  /** Lines per slide chosen with Reflow, or null for the default. */
+  readonly maxLines: number | null;
 }
 
 /** The API the preload script exposes to the windows as window.xp. */
