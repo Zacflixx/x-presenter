@@ -45,7 +45,7 @@ Later: Xalt bridge, public-domain scripture, video backgrounds, audio, props, Re
 
 Last updated: 2 Dec 2026.
 
-- Lint, typecheck and 122 tests pass. Production build and installer build work, and the packaged app starts.
+- Lint, typecheck and 121 tests pass. Production build and installer build work, and the packaged app starts.
 - Checked by script against the running app (no real screens used): the r2 layout at 1440 x 900 with a mixed service, thumbnails over backgrounds, countdown running, quick message on the projector view, Alt + arrow reordering of slides and playlist items, undo, the Messages dialog, and the stage display and projector pages in hidden windows. The exe icon was extracted and checked.
 - NOT yet checked on real hardware: the projector on a second screen, the stage display on a third screen, unplug and replug, a real phone and the QR scan, drag with a real mouse, picture backgrounds through a real projector, importing real OpenLP and FreeShow files, the Windows firewall prompt. Zac tests these at home (list below).
 
