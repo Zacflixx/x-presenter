@@ -1,4 +1,5 @@
 import { deckOf, duplicateInOrder, moveInOrder, removeFromOrder, slideCount } from '../core/decks';
+import { replaceSlideText } from '../core/edit';
 import { isMediaName, isPictureName, isVideoName } from '../core/media';
 import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
@@ -140,6 +141,7 @@ function isUndoable(action: AppAction): boolean {
     case 'item/slideMove':
     case 'item/slideReset':
     case 'xalt/songs':
+    case 'song/editSlide':
     case 'item/slideDuplicate':
     case 'item/slideRemove':
     case 'setlist/duplicate':
@@ -669,6 +671,9 @@ export class AppModel {
       case 'xalt/songs':
         problem = this.addXaltSongs(action.songs, action.toService === true);
         break;
+      case 'song/editSlide':
+        problem = this.editSlide(action.itemId, action.sectionIndex, action.slideIndex, action.text);
+        break;
       case 'prop/save': {
         const id = action.prop.id !== '' && this.settings.props.some((p) => p.id === action.prop.id) ? action.prop.id : this.deps.newId();
         const clean = cleanProp(action.prop, id, isPictureName);
@@ -910,6 +915,24 @@ export class AppModel {
     if (added === 0) return 'None of those songs had words to add.';
     if (toService) this.setItems(items);
     else this.afterItemsChange();
+    return null;
+  }
+
+  /** Changes the words of one slide, in the song itself, so it is kept in the library. */
+  private editSlide(itemId: string, sectionIndex: number, slideIndex: number, text: unknown): string | null {
+    if (typeof text !== 'string' || text.length > 2000) return 'That text is too long.';
+    const item = this.items().find((i) => i.id === itemId);
+    if (!item || item.kind !== 'song') return 'Only the words of a song can be edited here.';
+    const song = this.songs.get(item.songId);
+    const slide = song?.sections[sectionIndex]?.slides[slideIndex];
+    if (!song || !slide?.src) return 'That slide cannot be edited here.';
+    const next = replaceSlideText(song.source, slide.src, text);
+    if (next === null) return 'A slide cannot be empty. Remove it from the service instead.';
+    if (next === song.source) return null;
+    const record = this.records.get(song.id);
+    if (parseSong(next, { title: song.title }).sections.length === 0) return 'That change would leave the song with no words.';
+    this.putSong(song.id, record?.title ?? song.title, next, record?.background, record?.maxLines);
+    this.afterItemsChange();
     return null;
   }
 

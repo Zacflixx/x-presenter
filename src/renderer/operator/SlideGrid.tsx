@@ -27,6 +27,10 @@ interface ThumbProps {
   readonly ariaLabel: string;
   readonly onClick: () => void;
   readonly onContext: (event: React.MouseEvent) => void;
+  /** Double-click: start editing the words (a song slide), or open the item's editor. */
+  readonly onEditStart?: () => void;
+  /** Set while the words are being edited in place. */
+  readonly edit?: { readonly initial: string; readonly onSave: (text: string) => void; readonly onCancel: () => void };
   readonly drag?: {
     readonly index: number;
     readonly dragging: boolean;
@@ -40,9 +44,65 @@ interface ThumbProps {
 }
 
 /** A slide thumbnail: the real background with the words on top, and a coloured group bar underneath. */
-function Thumb({ style, lines, image, kind, label, number, live, next, ariaLabel, onClick, onContext, drag }: ThumbProps): React.JSX.Element {
+/**
+ * The words of a slide being edited in place. Enter or clicking away saves (into the song, so the library keeps it),
+ * Shift + Enter adds a line, Escape throws the change away.
+ */
+function SlideEditor({ initial, onSave, onCancel }: { initial: string; onSave: (text: string) => void; onCancel: () => void }): React.JSX.Element {
+  const [text, setText] = useState(initial);
+  const done = useRef(false);
+  const finish = (save: boolean): void => {
+    if (done.current) return;
+    done.current = true;
+    if (save && text !== initial) onSave(text);
+    else onCancel();
+  };
+  return (
+    <textarea
+      className="thumb-edit"
+      value={text}
+      autoFocus
+      spellCheck
+      rows={Math.max(2, text.split('\n').length)}
+      aria-label="Words of this slide. Enter saves, Shift and Enter adds a line, Escape cancels."
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => finish(true)}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          finish(true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(false);
+        }
+      }}
+    />
+  );
+}
+
+function Thumb({ style, lines, image, kind, label, number, live, next, ariaLabel, onClick, onContext, onEditStart, edit, drag }: ThumbProps): React.JSX.Element {
   const dark = style.textColor !== '#ffffff';
-  const className = `thumb${live ? ' live' : ''}${next ? ' next' : ''}${drag?.dragging ? ' dragging' : ''}${drag?.over ? ' drop' : ''}`;
+  const className = `thumb${live ? ' live' : ''}${next ? ' next' : ''}${drag?.dragging ? ' dragging' : ''}${drag?.over ? ' drop' : ''}${edit ? ' editing' : ''}`;
+  if (edit) {
+    return (
+      <div className={className} data-kind={kind}>
+        <span className="thumb-pic" style={{ background: style.base }}>
+          <Backdrop style={style} />
+          <span className="thumb-body">
+            <SlideEditor initial={edit.initial} onSave={edit.onSave} onCancel={edit.onCancel} />
+          </span>
+        </span>
+        <span className="thumb-bar">
+          <span>{label}</span>
+          <span>{number}</span>
+        </span>
+      </div>
+    );
+  }
   return (
     <button
       type="button"
@@ -53,6 +113,7 @@ function Thumb({ style, lines, image, kind, label, number, live, next, ariaLabel
       aria-label={ariaLabel}
       draggable={drag !== undefined}
       onClick={onClick}
+      onDoubleClick={onEditStart}
       onContextMenu={onContext}
       onDragStart={(e) => {
         if (!drag) return;
@@ -139,6 +200,7 @@ export function SlideGrid({ view, dispatch, onEdit, onEditItem, onReflow }: Slid
   const song = view.song;
   const ctx = useContextMenu();
   const [thumbMin, setThumbMin] = usePersistedNumber('thumb-min', 176, 110, 360);
+  const [editing, setEditing] = useState<number | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const focusAfter = useRef<number | null>(null);
@@ -177,6 +239,7 @@ export function SlideGrid({ view, dispatch, onEdit, onEditItem, onReflow }: Slid
   const slideMenu = (index: number, sectionIndex: number, slideIndex: number, lines: readonly string[]): readonly MenuEntry[] => [
     { label: 'Go live', hint: 'Click', onSelect: () => jump(sectionIndex, slideIndex) },
     'separator',
+    ...(song.itemKind === 'song' ? ([{ label: 'Edit these words here', hint: 'Double-click', onSelect: () => setEditing(index) }] as readonly MenuEntry[]) : []),
     { label: song.itemKind === 'song' ? 'Edit song...' : 'Edit item...', hint: 'Ctrl E', onSelect: onEdit },
     ...(song.itemKind === 'song'
       ? ([
@@ -255,6 +318,7 @@ export function SlideGrid({ view, dispatch, onEdit, onEditItem, onReflow }: Slid
                     ariaLabel={`${p.title}, ${p.slideCount} slides`}
                     onClick={() => dispatch({ type: 'jump', itemIndex: p.itemIndex, sectionIndex: 0 })}
                     onContext={(e) => ctx.open(e, preMenu(p.itemIndex, p.itemId, p.view.lines))}
+                    onEditStart={() => onEditItem(p.itemId)}
                   />
                 </div>
               ))}
@@ -289,6 +353,19 @@ export function SlideGrid({ view, dispatch, onEdit, onEditItem, onReflow }: Slid
                 ariaLabel={`Slide ${s.index + 1}, ${s.sectionLabel}${s.current ? ', live' : s.next ? ', next' : ''}: ${s.lines[0] ?? ''}`}
                 onClick={() => jump(s.sectionIndex, s.slideIndex)}
                 onContext={(e) => ctx.open(e, slideMenu(s.index, s.sectionIndex, s.slideIndex, s.lines))}
+                onEditStart={() => (s.raw != null ? setEditing(s.index) : onEdit())}
+                {...(editing === s.index && s.raw != null
+                  ? {
+                      edit: {
+                        initial: s.raw,
+                        onSave: (text: string) => {
+                          setEditing(null);
+                          dispatch({ type: 'song/editSlide', itemId: song.itemId, sectionIndex: s.sectionIndex, slideIndex: s.slideIndex, text });
+                        },
+                        onCancel: () => setEditing(null)
+                      }
+                    }
+                  : {})}
                 {...(canReorder
                   ? {
                       drag: {

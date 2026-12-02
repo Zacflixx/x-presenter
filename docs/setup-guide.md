@@ -38,6 +38,9 @@ To run from the project folder instead: open PowerShell there, run `npm install`
 - A song is noted the first time it goes live on a day. Blank, Logo, Clear and Share do not count. It cannot send anything to CCLI for you, and only songs shown since this version was installed are listed.
 - In the same window, tick **Show the writer, copyright and CCLI number in small print on the first slide of each song** to put a credit line on the screen.
 
+### Fix a word without leaving the slides
+**Double-click a slide** to edit its words right there. Press **Enter** or click away to save, **Shift + Enter** for a new line, **Esc** to cancel. The change is saved into the song in the library, so every service uses it (Ctrl+Z undoes it). Chords are shown as typed, for example [G]. Notices and readings open their own editor instead. Right-click a slide, Edit these words here, does the same.
+
 ## 5. Build a service
 
 1. File, **Services**: make a service, set the date, duplicate last week's.

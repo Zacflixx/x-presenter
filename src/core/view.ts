@@ -172,6 +172,8 @@ function overview(
   extras: ViewExtras
 ): SongOverview {
   const slides: GridSlide[] = [];
+  // The song's own text, so a slide can be edited in place. Only songs from the library can be.
+  const sourceLines = item.kind === 'song' ? song.source.split(/\r?\n/) : [];
   song.sections.forEach((section, sectionIndex) => {
     section.slides.forEach((slide, slideIndex) => {
       const here: Cursor = { itemIndex, sectionIndex, slideIndex };
@@ -183,6 +185,7 @@ function overview(
         short: shortLabel(section.label, section.kind),
         kind: section.kind,
         lines: linesOf(slide, item, extras),
+        raw: item.kind === 'song' && slide.src ? slide.src.map((i) => sourceLines[i] ?? '').join('\n') : null,
         image: slide.image ?? null,
         style: styleOf(song, extras),
         current: current !== undefined && sameFrame(here, current),

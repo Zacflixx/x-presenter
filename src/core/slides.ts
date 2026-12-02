@@ -14,7 +14,7 @@ export function clampLines(value: number): number {
  * Never returns an empty list for non-empty input.
  */
 export function splitLines(lines: readonly TextLine[], maxLines: number = DEFAULT_MAX_LINES): Slide[] {
-  const clean = lines.map((l) => ({ text: l.text.trim(), chords: l.chords })).filter((l) => l.text.length > 0);
+  const clean = lines.map((l) => ({ text: l.text.trim(), chords: l.chords, src: l.src })).filter((l) => l.text.length > 0);
   if (clean.length === 0) return [];
   const max = Math.max(1, Math.floor(maxLines));
   const slideCount = Math.ceil(clean.length / max);
@@ -23,9 +23,11 @@ export function splitLines(lines: readonly TextLine[], maxLines: number = DEFAUL
   for (let i = 0; i < clean.length; i += perSlide) {
     const chunk = clean.slice(i, i + perSlide);
     const hasChords = chunk.some((l) => l.chords.length > 0);
+    const src = chunk.flatMap((l) => (l.src === undefined ? [] : [l.src]));
     slides.push({
       lines: chunk.map((l) => l.text),
-      ...(hasChords ? { chords: chunk.map((l) => l.chords) } : {})
+      ...(hasChords ? { chords: chunk.map((l) => l.chords) } : {}),
+      ...(src.length === chunk.length ? { src } : {})
     });
   }
   return slides;

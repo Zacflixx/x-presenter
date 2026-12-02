@@ -21,6 +21,8 @@ export interface ChordMark {
 export interface TextLine {
   readonly text: string;
   readonly chords: readonly ChordMark[];
+  /** Where this line came from in the song's text (0-based line number), so an edit can go back to the same place. */
+  readonly src?: number;
 }
 
 export interface Slide {
@@ -31,6 +33,8 @@ export interface Slide {
   readonly image?: string | null;
   /** The first line is replaced by the time left on this item's countdown. */
   readonly timer?: boolean;
+  /** The lines of the song's text this slide came from, when they can be edited. */
+  readonly src?: readonly number[];
 }
 
 export interface Section {
@@ -358,6 +362,8 @@ export interface GridSlide {
   readonly short: string;
   readonly kind: SectionKind;
   readonly lines: readonly string[];
+  /** The slide's words as written in the song (chords included), for editing. Null when it cannot be edited here. */
+  readonly raw?: string | null;
   readonly image: string | null;
   readonly style: StageStyle;
   readonly current: boolean;

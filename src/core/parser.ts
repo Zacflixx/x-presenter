@@ -149,7 +149,7 @@ function blocksToSections(blocks: readonly Block[], maxLines: number): Section[]
 
 function parsePlain(lines: readonly string[]): Block[] {
   const builder = new BlockBuilder();
-  for (const raw of lines) {
+  for (const [index, raw] of lines.entries()) {
     const t = raw.trim();
     if (t === '') {
       if (!builder.hasPendingLabel()) builder.close();
@@ -160,7 +160,7 @@ function parsePlain(lines: readonly string[]): Block[] {
       builder.start(label);
       continue;
     }
-    builder.addLine({ text: t, chords: [] });
+    builder.addLine({ text: t, chords: [], src: index });
   }
   builder.close();
   return builder.blocks;
@@ -209,7 +209,7 @@ function parseChordPro(lines: readonly string[]): ChordProResult {
     return parseLabelLine(value) ?? { label: value, kind: fallbackKind === 'other' ? kindFromText(value) : fallbackKind };
   };
 
-  for (const raw of lines) {
+  for (const [index, raw] of lines.entries()) {
     const t = raw.trim();
     if (t.startsWith('#')) continue;
 
@@ -278,7 +278,7 @@ function parseChordPro(lines: readonly string[]): ChordProResult {
     }
     const lyric = splitChordLine(t);
     if (lyric.text === '') continue;
-    builder.addLine(lyric, env?.kind ?? 'verse');
+    builder.addLine({ ...lyric, src: index }, env?.kind ?? 'verse');
   }
   builder.close();
   return { blocks: builder.blocks, title, author, key, ccli, copyright };

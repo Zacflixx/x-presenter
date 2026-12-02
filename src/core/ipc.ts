@@ -147,6 +147,8 @@ export type AppAction =
   /** Drag and drop of slides within a song, for this service only. Positions are in the arranged order. */
   | { readonly type: 'item/slideMove'; readonly itemId: string; readonly from: number; readonly to: number }
   | { readonly type: 'item/slideReset'; readonly itemId: string }
+  /** Change the words of one slide. The change is made in the song itself (the library), so it applies to every service. */
+  | { readonly type: 'song/editSlide'; readonly itemId: string; readonly sectionIndex: number; readonly slideIndex: number; readonly text: string }
   /** Repeat a slide straight after itself, or leave it out, for this service only. `index` is the arranged position. */
   | { readonly type: 'item/slideDuplicate'; readonly itemId: string; readonly index: number }
   | { readonly type: 'item/slideRemove'; readonly itemId: string; readonly index: number }

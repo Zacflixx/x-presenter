@@ -30,6 +30,7 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] A short MP4 or WebM loop plays behind the words with no gap. Try a very bright one.
 
 ## Content
+- [ ] Double-click a song slide, change a word, press Enter: it saves. Open the song in the library: the change is there. Esc cancels, clicking away saves.
 - [ ] Scripture: John 3:16, Psalm 46:1-3, 10-11, 1 Corinthians 13 add as readings and step through.
 - [ ] Import a real OpenLP (.xml) song and a FreeShow (.show) song: sections and order look right.
 - [ ] Services: make, duplicate, switch. Close and reopen: everything is kept and it resumes where you were.
@@ -51,6 +52,7 @@ Tick these off when you are home with the projector. Nothing here has been tried
 
 ## Share, music, props
 - [ ] Share a Chrome window (YouTube in its own window) with Computer sound: picture fills the projector, sound comes from the projector PC, no echo.
+- [ ] Shared sound has no echo (it was ringing on before the echo fix). Music and speech sound natural, not thin or muffled. Tell me if they do.
 - [ ] B stops picture and sound at once. S brings them back. Closing the Chrome window returns the slides with a message. You cannot pick the projector's own screen.
 - [ ] Audio: a track fades in and out, Repeat and Volume work, and your PA or HDMI output plays it. Shared video sound uses the same output.
 - [ ] Props: the sample name bar shows bottom-left over a slide and hides with F4. A PNG logo prop sits in a corner. Blank hides both.
