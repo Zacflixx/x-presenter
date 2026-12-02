@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import type { AppAction } from '../../core/ipc';
 import type { Background, ItemDraft, SetlistItem } from '../../core/types';
 import { BackgroundPicker } from './BackgroundPicker';
@@ -17,7 +17,7 @@ interface ItemEditorProps {
   readonly onEditSong: (songId: string) => void;
 }
 
-const TITLES = { notice: 'Notice', reading: 'Reading', welcome: 'Welcome slide', closing: 'Closing' } as const;
+const TITLES = { notice: 'Notice', reading: 'Reading', welcome: 'Welcome slide', closing: 'Closing', countdown: 'Countdown' } as const;
 
 function startDraft(target: ItemEditorTarget): ItemDraft | null {
   if (target.mode === 'add') return target.draft;
@@ -31,6 +31,8 @@ function startDraft(target: ItemEditorTarget): ItemDraft | null {
       return { kind: 'welcome' };
     case 'closing':
       return { kind: 'closing', text: item.text };
+    case 'countdown':
+      return { kind: 'countdown', title: item.title, minutes: item.minutes };
     case 'song':
       return null;
   }
@@ -47,6 +49,7 @@ export function ItemEditor({ target, defaultBackground, dispatch, onClose, onEdi
     (draft.kind === 'notice' && (draft.title.trim() !== '' || draft.body.trim() !== '')) ||
     (draft.kind === 'reading' && (draft.reference.trim() !== '' || draft.text.trim() !== '')) ||
     draft.kind === 'welcome' ||
+    draft.kind === 'countdown' ||
     draft.kind === 'closing';
 
   const save = (): void => {
@@ -94,6 +97,20 @@ export function ItemEditor({ target, defaultBackground, dispatch, onClose, onEdi
         </label>
       ) : null}
 
+      {draft?.kind === 'countdown' ? (
+        <>
+          <label className="field">
+            <span>Message shown under the time</span>
+            <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={120} placeholder="Service begins shortly" />
+          </label>
+          <label className="field">
+            <span>Length in minutes</span>
+            <input type="number" min={1} max={180} value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: Number(e.target.value) || 1 })} />
+          </label>
+          <p className="muted2">Start it from Timers & messages on the right. The time counts down on the screen.</p>
+        </>
+      ) : null}
+
       {draft?.kind === 'welcome' ? (
         <p className="muted2">This slide shows the welcome text and picture from Appearance.</p>
       ) : null}
@@ -131,3 +148,4 @@ export function ItemEditor({ target, defaultBackground, dispatch, onClose, onEdi
     </Modal>
   );
 }
+

@@ -1,0 +1,247 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { AppAction } from '../../core/ipc';
+import { clockElapsedMs, clockRunning, countdownRemainingMs, countdownRunning, formatClock } from '../../core/timers';
+import type { AppSnapshot } from '../../core/types';
+import type { FitResult } from '../shared/FitText';
+import { ScaledStage } from '../shared/Stage';
+import { Icon } from './Icons';
+
+interface RightPanelProps {
+  readonly snapshot: AppSnapshot;
+  readonly dispatch: (action: AppAction) => void;
+  readonly onEditMessages: () => void;
+  readonly onAddCountdown: () => void;
+}
+
+/** The current time in milliseconds, refreshed every second. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
+const MODE_TEXT = { live: 'Live', blank: 'Blank', logo: 'Logo', clear: 'Cleared' } as const;
+
+function Head({ title, children }: { title: string; children?: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className="panel-head">
+      <span>{title}</span>
+      {children}
+    </div>
+  );
+}
+
+function OutputSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Element {
+  const view = snapshot.operator;
+  const [fit, setFit] = useState<FitResult | null>(null);
+  const onFit = useCallback((next: FitResult | null): void => {
+    // Keep the old object when nothing changed, so measuring never causes another render.
+    setFit((prev) =>
+      prev && next && prev.pt1080 === next.pt1080 && prev.lines === next.lines && prev.fits === next.fits ? prev : next
+    );
+  }, []);
+  const showing = view.screen.kind === 'lyrics';
+
+  return (
+    <section aria-label="Output">
+      <Head title="OUTPUT">
+        <span className="head-status">
+          <span className={view.mode === 'live' ? 'live-dot' : 'live-dot off'} aria-hidden="true" /> {MODE_TEXT[view.mode]}
+        </span>
+      </Head>
+      <div className={`preview-box ${view.mode}`}>
+        <ScaledStage view={view.screen} onFit={onFit} />
+        {view.current ? (
+          <span className="badge tl">
+            <span className="live-dot" aria-hidden="true" /> Slide {view.current.songSlideNumber} &middot; {view.current.sectionLabel}
+          </span>
+        ) : null}
+        {showing && fit ? (
+          <span className={fit.fits ? 'badge tr' : 'badge tr warn'} role="status">
+            {fit.fits ? <Icon name="check" size={12} /> : null} Auto-fit {fit.pt1080} pt &middot; {fit.lines} {fit.lines === 1 ? 'line' : 'lines'}
+            {fit.fits ? '' : ' · too long'}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function StageSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Element {
+  const view = snapshot.operator;
+  const now = useNow();
+  const time = new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return (
+    <section aria-label="Stage display">
+      <Head title="STAGE DISPLAY" />
+      <div className="stage-card">
+        <div className="stage-row">
+          <span className="stage-tag">NOW</span>
+          <span className="stage-clock">{time}</span>
+        </div>
+        <div className="stage-line">{view.current?.lines.join(' ') ?? '—'}</div>
+        <div className="stage-tag next">NEXT</div>
+        <div className="stage-line">{view.next?.lines.join(' ') ?? 'End of service'}</div>
+      </div>
+    </section>
+  );
+}
+
+function mmss(ms: number): string {
+  const total = Math.ceil(ms / 1000);
+  const s = Math.max(0, total);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function TimersSection({ snapshot, dispatch, onEditMessages, onAddCountdown }: RightPanelProps): React.JSX.Element {
+  const { timers, operator, settings, activeMessageId } = snapshot;
+  const now = useNow();
+  const countdowns = operator.outline.filter((o) => o.minutes !== null);
+  const elapsed = clockElapsedMs(timers.clock, now);
+  const running = clockRunning(timers.clock);
+
+  return (
+    <section aria-label="Timers and messages">
+      <Head title="TIMERS & MESSAGES">
+        <button type="button" className="linkish" onClick={onEditMessages}>
+          Edit messages
+        </button>
+      </Head>
+      <ul className="prows">
+        {countdowns.length === 0 ? (
+          <li className="prow">
+            <Icon name="clock" size={14} />
+            <span className="grow muted2">No countdown in this service</span>
+            <button type="button" className="sm" onClick={onAddCountdown}>
+              Add
+            </button>
+          </li>
+        ) : null}
+        {countdowns.map((c) => {
+          const total = (c.minutes ?? 0) * 60000;
+          const state = timers.countdowns[c.itemId];
+          const isRunning = countdownRunning(state, now);
+          return (
+            <li key={c.itemId} className="prow">
+              <Icon name="clock" size={14} />
+              <span className="grow">{c.title}</span>
+              <span className="time" aria-label={`${c.title}: ${mmss(countdownRemainingMs(state, total, now))} left`}>
+                {mmss(countdownRemainingMs(state, total, now))}
+              </span>
+              <button
+                type="button"
+                className={isRunning ? 'sm on' : 'sm'}
+                onClick={() => dispatch({ type: 'timer/countdown', itemId: c.itemId, op: isRunning ? 'pause' : 'start' })}
+              >
+                {isRunning ? 'Pause' : 'Start'}
+              </button>
+              <button type="button" className="sm" onClick={() => dispatch({ type: 'timer/countdown', itemId: c.itemId, op: 'reset' })}>
+                Reset
+              </button>
+            </li>
+          );
+        })}
+        <li className="prow">
+          <Icon name="clock" size={14} />
+          <span className="grow">Service clock</span>
+          <span className="time" aria-label={`Service clock ${formatClock(elapsed / 1000)}`}>
+            {formatClock(elapsed / 1000)}
+          </span>
+          <button type="button" className={running ? 'sm on' : 'sm'} onClick={() => dispatch({ type: 'timer/clock', op: running ? 'pause' : 'start' })}>
+            {running ? 'Pause' : 'Start'}
+          </button>
+          <button type="button" className="sm" onClick={() => dispatch({ type: 'timer/clock', op: 'reset' })}>
+            Reset
+          </button>
+        </li>
+        <li className="prow sub">
+          <span className="grow muted2">Planned length</span>
+          <input
+            type="number"
+            min={1}
+            max={600}
+            className="mini-input"
+            value={timers.clock.plannedMin}
+            aria-label="Planned length in minutes"
+            onChange={(e) => dispatch({ type: 'timer/clock', op: 'planned', minutes: Number(e.target.value) })}
+          />
+          <span className="muted2">min</span>
+          <span className="bar" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, (elapsed / (timers.clock.plannedMin * 60000)) * 100)}%` }} />
+          </span>
+        </li>
+        {settings.messages.map((m) => {
+          const active = m.id === activeMessageId;
+          return (
+            <li key={m.id} className="prow">
+              <Icon name="bell" size={14} />
+              <span className="grow">{m.text}</span>
+              <button
+                type="button"
+                className={active ? 'sm on' : 'sm'}
+                aria-pressed={active}
+                onClick={() => dispatch({ type: 'message/show', id: active ? null : m.id })}
+              >
+                {active ? 'Hide' : 'Show'}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function LayersSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Element {
+  const view = snapshot.operator;
+  const { defaultBackground, media } = snapshot.settings;
+  const mediaName = useMemo(() => {
+    const screen = view.screen;
+    const image = screen.kind === 'blank' ? null : screen.style.image;
+    if (image) return media.find((m) => m.file === image)?.name ?? 'Picture';
+    if (screen.kind === 'blank') return 'None (black)';
+    return defaultBackground.kind === 'image' ? 'Default picture' : 'Colour / gradient';
+  }, [view.screen, media, defaultBackground]);
+
+  return (
+    <section aria-label="Layers">
+      <Head title="LAYERS" />
+      <dl className="layers">
+        <div>
+          <dt>
+            <span className="live-dot" aria-hidden="true" /> Slide
+          </dt>
+          <dd>{view.current?.sectionLabel ?? 'None'}</dd>
+        </div>
+        <div>
+          <dt>
+            <span className="live-dot" aria-hidden="true" /> Media
+          </dt>
+          <dd>{mediaName}</dd>
+        </div>
+        <div>
+          <dt>Props</dt>
+          <dd>None</dd>
+        </div>
+        <div>
+          <dt>Audio</dt>
+          <dd>None</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+export function RightPanel(props: RightPanelProps): React.JSX.Element {
+  return (
+    <aside className="right" aria-label="Output and timers">
+      <OutputSection snapshot={props.snapshot} />
+      <StageSection snapshot={props.snapshot} />
+      <TimersSection {...props} />
+      <LayersSection snapshot={props.snapshot} />
+    </aside>
+  );
+}

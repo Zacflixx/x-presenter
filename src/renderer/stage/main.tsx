@@ -1,10 +1,19 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { clockElapsedMs, formatClock } from '../../core/timers';
 import type { StageView } from '../../core/types';
 import { FitText } from '../shared/FitText';
 import '../styles.css';
 
-const EMPTY: StageView = { mode: 'logo', songTitle: null, sectionLabel: null, lines: [], nextLabel: null, nextLines: [] };
+const EMPTY: StageView = {
+  clock: { startedAt: null, elapsedMs: 0, plannedMin: 70 },
+  mode: 'logo',
+  songTitle: null,
+  sectionLabel: null,
+  lines: [],
+  nextLabel: null,
+  nextLines: []
+};
 
 const MODE_NOTE: Record<StageView['mode'], string | null> = {
   live: null,
@@ -13,9 +22,19 @@ const MODE_NOTE: Record<StageView['mode'], string | null> = {
   clear: 'Main screen text is CLEARED'
 };
 
-/** For the band and singers: the current slide very large, and what comes next. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
+/** For the band and singers: the current slide very large, what comes next, and the clocks. */
 function StageApp(): React.JSX.Element {
   const [view, setView] = useState<StageView>(EMPTY);
+  const now = useNow();
 
   useEffect(() => {
     let cancelled = false;
@@ -30,11 +49,20 @@ function StageApp(): React.JSX.Element {
   }, []);
 
   const note = MODE_NOTE[view.mode];
+  const time = new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const elapsed = formatClock(clockElapsedMs(view.clock, now) / 1000);
+  const planned = formatClock(view.clock.plannedMin * 60);
   return (
     <div className="stage-display">
       <header className="sd-head">
         <span>{view.sectionLabel ? `${view.sectionLabel} · ${view.songTitle ?? ''}` : 'X-Presenter'}</span>
         {note ? <span className="sd-note">{note}</span> : null}
+        <span className="sd-clocks">
+          <span aria-label="Time of day">{time}</span>
+          <span aria-label="Service clock">
+            {elapsed} <span className="sd-planned">/ {planned}</span>
+          </span>
+        </span>
       </header>
       <section className="sd-current" aria-label="Current slide">
         {view.lines.length > 0 ? (

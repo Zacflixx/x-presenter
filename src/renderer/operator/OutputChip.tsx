@@ -27,7 +27,7 @@ export function OutputChip({ name, title, icon, displays, status, help, avoid = 
   const chosen = displays.find((d) => d.id === chosenId) ?? null;
   const index = chosen ? displays.findIndex((d) => d.id === chosen.id) + 1 : 0;
 
-  const statusText = status.open ? (status.waitingForScreen ? 'Screen not found · in a window' : 'Connected') : 'Not open';
+  const statusText = status.open ? (status.waitingForScreen ? 'In a window' : 'Connected') : 'Closed';
   const statusClass = status.open && !status.waitingForScreen ? 'ok' : status.open ? 'warn' : 'idle';
 
   const open = (): void => {
@@ -42,15 +42,17 @@ export function OutputChip({ name, title, icon, displays, status, help, avoid = 
     <Popover
       label={title}
       trigger={({ open: isOpen, toggle, panelId }) => (
-        <button type="button" className="chip-button" onClick={toggle} aria-expanded={isOpen} aria-controls={panelId}>
-          <Icon name={icon} />
-          <span className="chip-text">
-            <strong>{name === 'projector' ? (chosen ? `Display ${index} · ${chosen.name}` : 'No screen') : title}</strong>
-            <span className="muted2">
-              <span className={`status-dot ${statusClass}`} aria-hidden="true" />
-              {name === 'projector' && chosen ? `${chosen.width}×${chosen.height} · ${statusText}` : statusText}
-            </span>
+        <button type="button" className="chip" onClick={toggle} aria-expanded={isOpen} aria-controls={panelId}>
+          <Icon name={icon} size={16} />
+          <span>
+            {name === 'projector'
+              ? chosen
+                ? `Display ${index} · ${chosen.width}×${chosen.height}`
+                : 'No screen'
+              : title}
           </span>
+          <span className={`status-dot ${statusClass}`} aria-hidden="true" />
+          <span className={`status-text ${statusClass}`}>{statusText}</span>
         </button>
       )}
     >

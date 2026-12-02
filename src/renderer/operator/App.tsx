@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppAction } from '../../core/ipc';
+import type { AppAction, MenuCommand } from '../../core/ipc';
 import type { AppSnapshot, Background, ItemDraft } from '../../core/types';
 import { AppearanceDialog } from './AppearanceDialog';
 import { LibraryDialog, ShortcutsDialog } from './Dialogs';
 import { ItemEditor } from './ItemEditor';
 import type { ItemEditorTarget } from './ItemEditor';
-import { KeyStrip } from './KeyStrip';
+import { BrowserPanel } from './BrowserPanel';
+import { MediaBin } from './MediaBin';
+import type { BinTab } from './MediaBin';
+import { MessagesDialog } from './MessagesDialog';
+import { RightPanel } from './RightPanel';
 import { ServicesDialog } from './ServicesDialog';
-import { OutputPanel } from './OutputPanel';
-import { ServicePanel } from './ServicePanel';
 import { SlideGrid } from './SlideGrid';
 import { SongEditor } from './SongEditor';
-import { TopBar } from './TopBar';
+import { StatusBar } from './StatusBar';
+import { Toolbar } from './Toolbar';
 
 interface EditorState {
   readonly id: string | null;
@@ -41,6 +44,14 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
 }
 
+const NEW_DRAFTS: Partial<Record<MenuCommand, ItemDraft>> = {
+  'add-notice': { kind: 'notice', title: '', body: '' },
+  'add-reading': { kind: 'reading', reference: '', text: '' },
+  'add-welcome': { kind: 'welcome' },
+  'add-closing': { kind: 'closing', text: '' },
+  'add-countdown': { kind: 'countdown', title: 'Service begins shortly', minutes: 5 }
+};
+
 export function App(): React.JSX.Element {
   const snapshot = useSnapshot();
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -48,14 +59,19 @@ export function App(): React.JSX.Element {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [messagesOpen, setMessagesOpen] = useState(false);
   const [itemEditor, setItemEditor] = useState<ItemEditorTarget | null>(null);
+  const [binTab, setBinTab] = useState<BinTab>('backgrounds');
   const searchRef = useRef<HTMLInputElement>(null);
+  const binRef = useRef<HTMLDivElement>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
-  const dialogOpen = editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || itemEditor !== null;
+  const dialogOpen = editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
+  const dialogOpenRef = useRef(false);
 
   useEffect(() => {
     snapshotRef.current = snapshot;
-  }, [snapshot]);
+    dialogOpenRef.current = dialogOpen;
+  }, [snapshot, dialogOpen]);
 
   const dispatch = useCallback((action: AppAction) => window.xp.dispatch(action), []);
 
@@ -75,17 +91,89 @@ export function App(): React.JSX.Element {
     });
   }, []);
 
+  /** Edit the item that is selected: a song opens the song editor, anything else its own editor. */
+  const editCurrent = useCallback(() => {
+    const song = snapshotRef.current?.operator.song;
+    if (!song) return;
+    const outline = snapshotRef.current?.operator.outline.find((o) => o.itemId === song.itemId);
+    if (outline?.songId) openEditor(outline.songId);
+    else editItem(song.itemId);
+  }, [openEditor, editItem]);
+
+  // Commands from the native menu bar.
+  useEffect(() => {
+    return window.xp.onMenu((command) => {
+      switch (command) {
+        case 'new-song':
+          openEditor(null);
+          break;
+        case 'import-songs':
+          void window.xp.importFiles();
+          break;
+        case 'open-library':
+          setLibraryOpen(true);
+          break;
+        case 'open-services':
+          setServicesOpen(true);
+          break;
+        case 'open-appearance':
+          setAppearanceOpen(true);
+          break;
+        case 'open-messages':
+          setMessagesOpen(true);
+          break;
+        case 'edit-current':
+          editCurrent();
+          break;
+        case 'shortcuts':
+          setShortcutsOpen(true);
+          break;
+        case 'focus-search':
+          searchRef.current?.focus();
+          searchRef.current?.select();
+          break;
+        default: {
+          const draft = NEW_DRAFTS[command];
+          if (draft) setItemEditor({ mode: 'add', draft });
+        }
+      }
+    });
+  }, [openEditor, editCurrent]);
+
   // Keyboard control for the operator. Typing in a field, or having a dialog open, turns it off.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'k') {
-        if (dialogOpen) return;
+      if (dialogOpenRef.current) return;
+      const key = e.key.toLowerCase();
+      if (e.ctrlKey && !e.altKey && !e.metaKey && !isTypingTarget(e.target)) {
+        if (key === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          dispatch({ type: 'history/undo' });
+          return;
+        }
+        if (key === 'y' || (key === 'z' && e.shiftKey)) {
+          e.preventDefault();
+          dispatch({ type: 'history/redo' });
+          return;
+        }
+        if (key === 'e') {
+          e.preventDefault();
+          editCurrent();
+          return;
+        }
+      }
+      if (e.ctrlKey && !e.altKey && !e.metaKey && key === 'k') {
         e.preventDefault();
         searchRef.current?.focus();
         searchRef.current?.select();
         return;
       }
-      if (dialogOpen || isTypingTarget(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === 'F12') {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+      if (isTypingTarget(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
       const onButton = e.target instanceof HTMLElement && e.target.tagName === 'BUTTON';
       const snap = snapshotRef.current;
 
@@ -108,25 +196,20 @@ export function App(): React.JSX.Element {
           return;
         case 'b':
         case 'B':
-        case 'F2':
           e.preventDefault();
           dispatch({ type: 'blank' });
           return;
         case 'l':
         case 'L':
-        case 'F3':
           e.preventDefault();
           dispatch({ type: 'logo' });
           return;
         case 'c':
         case 'C':
-        case 'F4':
+        case 'F1':
+        case 'F2':
           e.preventDefault();
           dispatch({ type: 'clear' });
-          return;
-        case 'F1':
-          e.preventDefault();
-          dispatch({ type: 'live' });
           return;
         case 'Escape':
           // Escape always clears the text, but never toggles it back on.
@@ -149,33 +232,47 @@ export function App(): React.JSX.Element {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dispatch, dialogOpen]);
+  }, [dispatch, editCurrent]);
 
   if (!snapshot) return <p className="loading">Loading...</p>;
 
+  const addItem = (draft: ItemDraft): void => setItemEditor({ mode: 'add', draft });
+
   return (
     <div className="app">
-      <TopBar snapshot={snapshot} dispatch={dispatch} />
+      <Toolbar snapshot={snapshot} dispatch={dispatch} onEdit={editCurrent} />
       {snapshot.notice ? (
         <div className="toast" role="alert">
           {snapshot.notice}
         </div>
       ) : null}
       <main className="main">
-        <ServicePanel
+        <BrowserPanel
           snapshot={snapshot}
           dispatch={dispatch}
           searchRef={searchRef}
+          onAddItem={addItem}
+          onEditSong={openEditor}
+          onEditItem={editItem}
           onOpenLibrary={() => setLibraryOpen(true)}
           onOpenServices={() => setServicesOpen(true)}
-          onOpenAppearance={() => setAppearanceOpen(true)}
-          onAddItem={(draft: ItemDraft) => setItemEditor({ mode: 'add', draft })}
-          onEditItem={editItem}
+          onShowBackgrounds={() => {
+            setBinTab('backgrounds');
+            binRef.current?.scrollIntoView({ block: 'nearest' });
+          }}
         />
         <SlideGrid view={snapshot.operator} dispatch={dispatch} />
-        <OutputPanel view={snapshot.operator} dispatch={dispatch} />
+        <RightPanel
+          snapshot={snapshot}
+          dispatch={dispatch}
+          onEditMessages={() => setMessagesOpen(true)}
+          onAddCountdown={() => addItem({ kind: 'countdown', title: 'Service begins shortly', minutes: 5 })}
+        />
       </main>
-      <KeyStrip onHelp={() => setShortcutsOpen(true)} />
+      <div ref={binRef} className="bin-wrap">
+        <MediaBin snapshot={snapshot} dispatch={dispatch} tab={binTab} onTab={setBinTab} />
+      </div>
+      <StatusBar snapshot={snapshot} onHelp={() => setShortcutsOpen(true)} />
 
       {libraryOpen ? (
         <LibraryDialog
@@ -198,6 +295,7 @@ export function App(): React.JSX.Element {
       {appearanceOpen ? (
         <AppearanceDialog settings={snapshot.settings} dispatch={dispatch} onClose={() => setAppearanceOpen(false)} />
       ) : null}
+      {messagesOpen ? <MessagesDialog messages={snapshot.settings.messages} dispatch={dispatch} onClose={() => setMessagesOpen(false)} /> : null}
       {itemEditor ? (
         <ItemEditor
           target={itemEditor}

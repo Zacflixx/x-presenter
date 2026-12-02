@@ -1,0 +1,147 @@
+import type { AppAction } from '../../core/ipc';
+import type { AppSnapshot } from '../../core/types';
+import { QrCode } from '../shared/QrCode';
+import { Icon } from './Icons';
+import { OutputChip } from './OutputChip';
+import { Popover } from './Popover';
+
+interface ToolbarProps {
+  readonly snapshot: AppSnapshot;
+  readonly dispatch: (action: AppAction) => void;
+  readonly onEdit: () => void;
+}
+
+interface Key {
+  readonly label: string;
+  readonly key: string;
+  readonly action: AppAction | null;
+  readonly on: boolean;
+  readonly hint: string;
+}
+
+/** The toolbar under the menu bar: view, blank and logo, the clear group, then screens and the phone. */
+export function Toolbar({ snapshot, dispatch, onEdit }: ToolbarProps): React.JSX.Element {
+  const { operator, displays, projector, stage, remote, canUndo, canRedo } = snapshot;
+  const mode = operator.mode;
+
+  // Clear All and Clear Slide both hide the text and keep the background. Media, Props and Audio
+  // layers do not exist yet, so those three are shown but switched off.
+  const clears: readonly Key[] = [
+    { label: 'All', key: 'F1', action: { type: 'clear' }, on: mode === 'clear', hint: 'Hide the text and keep the background (press again to bring it back)' },
+    { label: 'Slide', key: 'F2', action: { type: 'clear' }, on: mode === 'clear', hint: 'Hide the text and keep the background (press again to bring it back)' },
+    { label: 'Media', key: 'F3', action: null, on: false, hint: 'Media layers are not available yet' },
+    { label: 'Props', key: 'F4', action: null, on: false, hint: 'Props are not available yet' },
+    { label: 'Audio', key: 'F5', action: null, on: false, hint: 'Audio is not available yet' }
+  ];
+
+  return (
+    <div className="toolbar" role="toolbar" aria-label="Presentation controls">
+      <div className="tgroup" role="group" aria-label="View">
+        <button type="button" className="tb on" aria-pressed="true" title="Performance view">
+          <Icon name="monitor" size={14} /> Show
+        </button>
+        <button type="button" className="tb" onClick={onEdit} title="Edit the current item (Ctrl+E)">
+          <Icon name="edit" size={14} /> Edit
+        </button>
+        <button type="button" className="tb" disabled title="Reflow (re-splitting slides) is not available yet">
+          Reflow
+        </button>
+      </div>
+
+      <span className="tsep" aria-hidden="true" />
+      <div className="tgroup" role="group" aria-label="Screen">
+        <button type="button" className={mode === 'blank' ? 'tb on' : 'tb'} aria-pressed={mode === 'blank'} onClick={() => dispatch({ type: 'blank' })}>
+          Blank <kbd>B</kbd>
+        </button>
+        <button type="button" className={mode === 'logo' ? 'tb on' : 'tb'} aria-pressed={mode === 'logo'} onClick={() => dispatch({ type: 'logo' })}>
+          Logo <kbd>L</kbd>
+        </button>
+      </div>
+
+      <span className="tsep" aria-hidden="true" />
+      <div className="tgroup" role="group" aria-label="Clear">
+        <span className="tlabel">Clear</span>
+        {clears.map((c) => (
+          <button
+            key={c.label}
+            type="button"
+            className={c.on ? 'tb on' : 'tb'}
+            aria-pressed={c.action ? c.on : undefined}
+            disabled={c.action === null}
+            title={c.hint}
+            onClick={() => c.action && dispatch(c.action)}
+          >
+            {c.label} <kbd>{c.key}</kbd>
+          </button>
+        ))}
+      </div>
+
+      <span className="tsep" aria-hidden="true" />
+      <div className="tgroup" role="group" aria-label="History">
+        <button type="button" className="tb icon" disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo" onClick={() => dispatch({ type: 'history/undo' })}>
+          <Icon name="undo" size={14} />
+        </button>
+        <button type="button" className="tb icon" disabled={!canRedo} title="Redo (Ctrl+Y)" aria-label="Redo" onClick={() => dispatch({ type: 'history/redo' })}>
+          <Icon name="redo" size={14} />
+        </button>
+      </div>
+
+      <span className="spacer" />
+
+      <OutputChip
+        name="projector"
+        title="Projector"
+        icon="monitor"
+        displays={displays}
+        status={projector}
+        help={{ open: 'The projector is open and your choice is remembered.', closed: 'Choose the projector screen and press Open.' }}
+      />
+      <OutputChip
+        name="stage"
+        title="Stage"
+        icon="tv"
+        displays={displays}
+        status={stage}
+        avoid={projector.displayId}
+        help={{
+          open: 'The stage display shows the current slide, the next one, and the clocks, for the band and singers.',
+          closed: 'Optional. Put the current and next slide on another screen for the band and singers.'
+        }}
+      />
+
+      <Popover
+        label="Phone remote"
+        trigger={({ open, toggle, panelId }) => (
+          <button type="button" className="chip" onClick={toggle} aria-expanded={open} aria-controls={panelId}>
+            {remote.url ? (
+              <span className="mini-qr">
+                <QrCode text={remote.url} size={26} label="Phone remote QR code" />
+              </span>
+            ) : (
+              <Icon name="phone" size={16} />
+            )}
+            <span>Phone remote</span>
+          </button>
+        )}
+      >
+        {() =>
+          remote.url ? (
+            <div className="stack center">
+              <QrCode text={remote.url} size={200} label="QR code for the phone remote" />
+              <p className="muted2">Point a phone camera at the code. The phone must be on the same Wi-Fi.</p>
+              <p className="address" tabIndex={0}>
+                {remote.url}
+              </p>
+            </div>
+          ) : (
+            <p className="muted2">
+              {remote.running
+                ? 'Not on a network yet. Connect to Wi-Fi and the code will appear.'
+                : 'The phone remote could not start. Everything else still works.'}
+            </p>
+          )
+        }
+      </Popover>
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+﻿import { useLayoutEffect, useRef, useState } from 'react';
 import type { SlideView, StageStyle } from '../../core/types';
 import { FitText } from './FitText';
 import type { FitResult } from './FitText';
@@ -13,20 +13,29 @@ interface StageProps {
   readonly onFit?: (result: FitResult | null) => void;
 }
 
-function Frame({ style, children }: { style: StageStyle; children?: React.ReactNode }): React.JSX.Element {
+/** The background layers: colour or gradient, an optional picture, and the dark layer that keeps text readable. */
+export function Backdrop({ style }: { style: StageStyle }): React.JSX.Element {
+  return (
+    <>
+      {style.image ? <div className="stage-image" style={{ backgroundImage: `url("${mediaUrl(style.image)}")` }} /> : null}
+      {style.overlay > 0 ? <div className="stage-overlay" style={{ opacity: style.overlay }} /> : null}
+    </>
+  );
+}
+
+function Frame({ style, message, children }: { style: StageStyle; message: string | null; children?: React.ReactNode }): React.JSX.Element {
   const dark = style.textColor !== '#ffffff';
   return (
     <div
       className="stage"
       style={{ background: style.base, color: style.textColor, ['--stage-shadow' as string]: dark ? 'none' : '0 2px 12px rgba(0, 0, 0, 0.35)' }}
     >
-      {style.image ? <div className="stage-image" style={{ backgroundImage: `url("${mediaUrl(style.image)}")` }} /> : null}
-      {style.overlay > 0 ? <div className="stage-overlay" style={{ opacity: style.overlay }} /> : null}
+      <Backdrop style={style} />
       <div className="stage-content">{children}</div>
+      {message ? <div className="stage-message">{message}</div> : null}
     </div>
   );
 }
-
 function TextWithPicture({
   lines,
   image,
@@ -62,16 +71,16 @@ function TextWithPicture({
  */
 export function Stage({ view, onFit }: StageProps): React.JSX.Element {
   if (view.kind === 'blank') return <div className="stage stage-blank" />;
-  if (view.kind === 'clear') return <Frame style={view.style} />;
+  if (view.kind === 'clear') return <Frame style={view.style} message={view.message} />;
   if (view.kind === 'logo') {
     return (
-      <Frame style={view.style}>
+      <Frame style={view.style} message={view.message}>
         <TextWithPicture lines={view.lines} image={view.image} onFit={onFit} logo />
       </Frame>
     );
   }
   return (
-    <Frame style={view.style}>
+    <Frame style={view.style} message={view.message}>
       <TextWithPicture lines={view.lines} image={view.image} onFit={onFit} />
     </Frame>
   );
@@ -106,3 +115,4 @@ export function ScaledStage({ view, onFit }: StageProps): React.JSX.Element {
     </div>
   );
 }
+

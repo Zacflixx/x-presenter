@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import type { AppAction } from '../../core/ipc';
 import type { SongSummary } from '../../core/types';
-import { SHORTCUTS } from './KeyStrip';
+import { SHORTCUTS } from './StatusBar';
 import { Modal } from './Modal';
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
@@ -97,3 +97,4 @@ export function LibraryDialog({ songs, dispatch, onNew, onEdit, onClose }: Libra
     </Modal>
   );
 }
+

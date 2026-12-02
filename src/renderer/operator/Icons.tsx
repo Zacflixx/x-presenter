@@ -18,7 +18,11 @@ const PATHS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5a1 1 0 100-2 1 1 0 000 2z',
-  tv: 'M3 6h18v11H3zM8 21h8M12 17v4'
+  tv: 'M3 6h18v11H3zM8 21h8M12 17v4',
+  clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',
+  folder: 'M3 6h6l2 2h10v11H3z',
+  undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3',
+  redo: 'M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3'
 } as const;
 
 export type IconName = keyof typeof PATHS;
