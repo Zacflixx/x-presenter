@@ -5,6 +5,10 @@ import type { FitResult } from './FitText';
 
 /** Address of a picture in the app's media folder (served by the main process). */
 export function mediaUrl(file: string): string {
+  // In a browser (the web display) the same files come from the remote server, with the same secret.
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    return `/media/${encodeURIComponent(file)}${location.search}`;
+  }
   return `xp-media://media/${encodeURIComponent(file)}`;
 }
 

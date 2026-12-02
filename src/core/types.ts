@@ -459,6 +459,9 @@ export interface ProjectorStatus {
 export interface RemoteInfo {
   readonly running: boolean;
   readonly url: string | null;
+  /** Links for the web display: the projector picture and the stage screen, for any browser on the Wi-Fi. */
+  readonly displayUrl: string | null;
+  readonly stageUrl: string | null;
 }
 
 export interface AppSettings {

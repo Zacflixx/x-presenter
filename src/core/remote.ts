@@ -68,6 +68,6 @@ export function pickLanAddress(
   return candidates[0] ?? null;
 }
 
-export function buildRemoteUrl(address: string, port: number, token: string): string {
-  return `http://${address}:${port}/?k=${encodeURIComponent(token)}`;
+export function buildRemoteUrl(address: string, port: number, token: string, path = '/'): string {
+  return `http://${address}:${port}${path}?k=${encodeURIComponent(token)}`;
 }

@@ -67,6 +67,7 @@ Last updated: 2 Dec 2026.
 1. Run `npm run dev`. Click the Display chip, pick the projector screen, Open. Check it fills the right screen and the text is readable from the back of the room.
 2. With the projector open, unplug its cable. A normal window should appear on the main screen. Plug it back in; it should jump back to full-screen on its own.
 3. Click the Stage chip, pick another screen, Open. It should show the current slide very large, the next slide below, the time of day and the service clock.
+3b. Web display: the Phone remote chip lists a Projector picture link and a Stage screen link. Open one on a TV or tablet on the Wi-Fi; it copies the projector (slides, picture and video backgrounds, props, messages). Not included: shared screens, music.
 4. Phone: click the Phone remote chip, scan the QR code on the same Wi-Fi. Allow the Windows firewall prompt on private networks. Try Next, Previous, Blank, Logo, Clear and tapping a section.
 5. Add a Countdown (Edit menu, Add item), jump to it, press Start in Timers & messages. Check the time counts down on the projector.
 6. Press Show on a quick message: it should appear along the bottom of the projector. Hide it again. Edit the messages from Edit messages.

@@ -42,6 +42,12 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] Audio: a track fades in and out, Repeat and Volume work, and your PA or HDMI output plays it. Shared video sound uses the same output.
 - [ ] Props: the sample name bar shows bottom-left over a slide and hides with F4. A PNG logo prop sits in a corner. Blank hides both.
 
+## Web display
+- [ ] Phone remote chip: open the Projector picture link on a TV, tablet or laptop on the Wi-Fi. Click once: full-screen, same slide as the projector.
+- [ ] Next, Blank, Logo and Clear change it at the same time. A picture or video background shows. Allow the firewall prompt if Windows asks.
+- [ ] Turn the device's Wi-Fi off and on: it goes black with "Reconnecting", then returns by itself.
+- [ ] The Stage screen link shows the big current slide, next slide and clocks.
+
 ## Xalt bridge (needs a real link)
 - [ ] Xalt: Your profile, X-Presenter link, Get my link. Paste it in File, Xalt setlist, Save and fetch.
 - [ ] Upcoming services are listed. Open one: the right songs, keys and cue notes appear and match Xalt.

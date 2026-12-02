@@ -79,10 +79,16 @@ function displayList(): DisplayInfo[] {
 // ---------- snapshot and pushing updates ----------
 
 function remoteInfo(): RemoteInfo {
-  if (!remote || remote.port === null) return { running: false, url: null };
+  if (!remote || remote.port === null) return { running: false, url: null, displayUrl: null, stageUrl: null };
   const address = pickLanAddress(networkInterfaces());
-  if (!address) return { running: true, url: null };
-  return { running: true, url: buildRemoteUrl(address, remote.port, model.getSettings().remoteToken) };
+  if (!address) return { running: true, url: null, displayUrl: null, stageUrl: null };
+  const token = model.getSettings().remoteToken;
+  return {
+    running: true,
+    url: buildRemoteUrl(address, remote.port, token),
+    displayUrl: buildRemoteUrl(address, remote.port, token, '/display'),
+    stageUrl: buildRemoteUrl(address, remote.port, token, '/stagedisplay')
+  };
 }
 
 function snapshot(): AppSnapshot {
@@ -433,7 +439,14 @@ async function startRemote(): Promise<void> {
     token: settings.remoteToken,
     preferredPort: settings.remotePort,
     getView: () => model.operatorView(),
-    onCommand: (command: PresenterCommand) => handleAction(command)
+    onCommand: (command: PresenterCommand) => handleAction(command),
+    display: {
+      rendererDir: join(__dirname, '..', '..', 'renderer'),
+      mediaDir: () => mediaDir,
+      getProjectorView: () => model.projectorView(),
+      getStageView: () => model.stageView(),
+      getShareStatus: () => model.shareStatus()
+    }
   });
   try {
     await server.start();

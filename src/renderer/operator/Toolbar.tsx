@@ -180,6 +180,23 @@ export function Toolbar({ snapshot, dispatch, onEdit, onReflow, onChooseShare }:
               <p className="address" tabIndex={0}>
                 {remote.url}
               </p>
+              {remote.displayUrl && remote.stageUrl ? (
+                <>
+                  <h3 className="muted2">Show on another screen</h3>
+                  <p className="muted2">
+                    Open one of these in any browser on the same Wi-Fi (a TV, tablet or laptop). Click once for full-screen.
+                    It copies the projector, so Blank, Logo and Clear apply. Shared screens and music stay on this PC.
+                  </p>
+                  <p className="muted2">Projector picture</p>
+                  <p className="address" tabIndex={0}>
+                    {remote.displayUrl}
+                  </p>
+                  <p className="muted2">Stage screen (band and singers)</p>
+                  <p className="address" tabIndex={0}>
+                    {remote.stageUrl}
+                  </p>
+                </>
+              ) : null}
             </div>
           ) : (
             <p className="muted2">
