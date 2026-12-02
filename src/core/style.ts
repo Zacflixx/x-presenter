@@ -3,6 +3,27 @@ import type { Background, StageStyle } from './types';
 // ---- Defaults ----
 
 export const DEFAULT_BACKGROUND: Background = { kind: 'gradient', from: '#14234a', to: '#070b17', angle: 180 };
+/** Backgrounds that come with the app. Pictures are never bundled: churches import their own. */
+export const BUILT_IN_BACKGROUNDS: ReadonlyArray<{ readonly name: string; readonly background: Background }> = [
+  { name: 'Night blue', background: DEFAULT_BACKGROUND },
+  { name: 'Deep teal', background: { kind: 'gradient', from: '#0f3a3a', to: '#061214', angle: 180 } },
+  { name: 'Plum', background: { kind: 'gradient', from: '#3a1c5c', to: '#10091a', angle: 160 } },
+  { name: 'Warm dusk', background: { kind: 'gradient', from: '#5a2a1c', to: '#150b0a', angle: 180 } },
+  { name: 'Forest', background: { kind: 'gradient', from: '#1c4a2c', to: '#07140b', angle: 135 } },
+  { name: 'Charcoal', background: { kind: 'color', color: '#1c1c1e' } },
+  { name: 'Black', background: { kind: 'color', color: '#000000' } },
+  { name: 'Paper', background: { kind: 'color', color: '#f5f0e0' } }
+];
+
+export function sameBackground(a: Background, b: Background): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'color' && b.kind === 'color') return a.color.toLowerCase() === b.color.toLowerCase();
+  if (a.kind === 'gradient' && b.kind === 'gradient') {
+    return a.from.toLowerCase() === b.from.toLowerCase() && a.to.toLowerCase() === b.to.toLowerCase() && a.angle === b.angle;
+  }
+  return a.kind === 'image' && b.kind === 'image' && a.file === b.file;
+}
+
 export const WHITE = '#ffffff';
 export const DARK_TEXT = '#0b1020';
 /** WCAG AA for normal text. */

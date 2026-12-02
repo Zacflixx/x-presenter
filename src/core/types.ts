@@ -1,4 +1,4 @@
-// Shared types. Pure TypeScript: no Electron or React imports anywhere in src/core.
+﻿// Shared types. Pure TypeScript: no Electron or React imports anywhere in src/core.
 
 export type SectionKind =
   | 'verse'
@@ -14,6 +14,8 @@ export interface Slide {
   readonly lines: readonly string[];
   /** Picture shown above the text (used by the welcome slide). File name in the media folder. */
   readonly image?: string | null;
+  /** The first line is replaced by the time left on this item's countdown. */
+  readonly timer?: boolean;
 }
 
 export interface Section {
@@ -47,6 +49,8 @@ export interface StageStyle {
 /** A picture copied into the app's media folder. */
 export interface MediaRef {
   readonly file: string;
+  /** Original file name without extension, for the media bin. */
+  readonly name: string;
   readonly maxLuminance: number;
 }
 
@@ -57,7 +61,40 @@ export interface Welcome {
 
 // ---- Songs and other service items ----
 
-export type ItemKind = 'song' | 'notice' | 'reading' | 'welcome' | 'closing';
+export type ItemKind = 'song' | 'notice' | 'reading' | 'welcome' | 'closing' | 'countdown';
+
+/** A picture in the media library (imported by the user). */
+export interface MediaEntry {
+  readonly file: string;
+  readonly name: string;
+  readonly maxLuminance: number;
+}
+
+/** A short line that can be shown over the slides, such as "Please silence your phones". */
+export interface QuickMessage {
+  readonly id: string;
+  readonly text: string;
+}
+
+// ---- Timers (kept with each service) ----
+
+/** The service clock. It is running when `startedAt` is set. */
+export interface ClockState {
+  readonly startedAt: number | null;
+  readonly elapsedMs: number;
+  readonly plannedMin: number;
+}
+
+/** One countdown. It is running when `endsAt` is set. */
+export interface CountdownState {
+  readonly endsAt: number | null;
+  readonly remainingMs: number;
+}
+
+export interface ServiceTimers {
+  readonly clock: ClockState;
+  readonly countdowns: Readonly<Record<string, CountdownState>>;
+}
 
 /**
  * Anything with slides. A real song, or a deck made on the fly from a notice,
@@ -90,11 +127,17 @@ export interface SetlistItemBase {
   readonly cue?: string;
   /** Overrides the song's own background and the default. */
   readonly background?: Background;
+  /**
+   * A custom order of a song's slides for this service: positions in the song's own slide list.
+   * A position may appear twice (repeat the chorus) or not at all (skip a verse).
+   */
+  readonly order?: readonly number[];
 }
 
 export type SetlistItem = SetlistItemBase &
   (
     | { readonly kind: 'song'; readonly songId: string }
+    | { readonly kind: 'countdown'; readonly title: string; readonly minutes: number }
     | { readonly kind: 'notice'; readonly title: string; readonly body: string }
     | { readonly kind: 'reading'; readonly reference: string; readonly text: string }
     | { readonly kind: 'welcome' }
@@ -106,7 +149,8 @@ export type ItemDraft =
   | { readonly kind: 'notice'; readonly title: string; readonly body: string }
   | { readonly kind: 'reading'; readonly reference: string; readonly text: string }
   | { readonly kind: 'welcome' }
-  | { readonly kind: 'closing'; readonly text: string };
+  | { readonly kind: 'closing'; readonly text: string }
+  | { readonly kind: 'countdown'; readonly title: string; readonly minutes: number };
 
 /** Finds the slides for a setlist item, or undefined if its song was deleted. */
 export type SongLookup = (item: SetlistItem) => Song | undefined;
@@ -134,11 +178,12 @@ export type SlideView =
       readonly lines: readonly string[];
       readonly image: string | null;
       readonly style: StageStyle;
+      readonly message: string | null;
     }
   | { readonly kind: 'blank' }
   /** Background only, no text. */
-  | { readonly kind: 'clear'; readonly style: StageStyle }
-  | ({ readonly kind: 'lyrics' } & LyricsView);
+  | { readonly kind: 'clear'; readonly style: StageStyle; readonly message: string | null }
+  | ({ readonly kind: 'lyrics'; readonly message: string | null } & LyricsView);
 
 /** live = lyrics, blank = black, logo = welcome slide, clear = background with no text. */
 export type DisplayMode = 'live' | 'blank' | 'logo' | 'clear';
@@ -163,6 +208,8 @@ export interface OutlineItem {
   readonly key: string | null;
   readonly slideCount: number;
   readonly cue: string | null;
+  /** Length of a countdown item in minutes, otherwise null. */
+  readonly minutes: number | null;
   readonly active: boolean;
   readonly sections: readonly OutlineSection[];
 }
@@ -176,8 +223,21 @@ export interface GridSlide {
   readonly short: string;
   readonly kind: SectionKind;
   readonly lines: readonly string[];
+  readonly image: string | null;
+  readonly style: StageStyle;
   readonly current: boolean;
   readonly next: boolean;
+}
+
+/** One early item (countdown, welcome, notices) shown as a single thumbnail in the pre-service row. */
+export interface PreServiceThumb {
+  readonly itemId: string;
+  readonly itemIndex: number;
+  readonly itemKind: ItemKind;
+  readonly title: string;
+  readonly slideCount: number;
+  readonly active: boolean;
+  readonly view: LyricsView;
 }
 
 /** The item that is currently selected, with every slide, for the slide grid and ribbon. */
@@ -190,6 +250,8 @@ export interface SongOverview {
   readonly key: string | null;
   readonly author: string | null;
   readonly cue: string | null;
+  /** True when the slides of this song have a custom order in this service. */
+  readonly customOrder: boolean;
   readonly slides: readonly GridSlide[];
   readonly sections: readonly OutlineSection[];
   readonly currentSlide: number;
@@ -210,11 +272,14 @@ export interface OperatorView {
   /** The two slides after `next`. */
   readonly upcoming: readonly UpcomingView[];
   readonly song: SongOverview | null;
+  /** The items before the first song (countdown, welcome, notices), one thumbnail each. */
+  readonly preService: readonly PreServiceThumb[];
   readonly outline: readonly OutlineItem[];
 }
 
 /** What the optional stage display (for the band and singers) shows. */
 export interface StageView {
+  readonly clock: ClockState;
   readonly mode: DisplayMode;
   readonly songTitle: string | null;
   readonly sectionLabel: string | null;
@@ -269,9 +334,15 @@ export interface RemoteInfo {
 export interface AppSettings {
   readonly welcome: Welcome;
   readonly defaultBackground: Background;
+  readonly messages: readonly QuickMessage[];
+  readonly media: readonly MediaEntry[];
 }
 
 export interface AppSnapshot {
+  readonly timers: ServiceTimers;
+  readonly activeMessageId: string | null;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
   readonly serviceTitle: string;
   readonly currentServiceId: string;
   readonly services: readonly ServiceSummary[];
@@ -285,3 +356,4 @@ export interface AppSnapshot {
   /** Short, human message about the last problem (for example a failed import), or null. */
   readonly notice: string | null;
 }
+

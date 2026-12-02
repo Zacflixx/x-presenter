@@ -3,6 +3,8 @@ import type { ItemDraft, Section, SetlistItem, Slide, Song, Welcome } from './ty
 
 export const DEFAULT_WELCOME: Welcome = { text: 'Welcome', image: null };
 export const DEFAULT_CLOSING = 'Thank you for joining us.\nGo in peace.';
+export const DEFAULT_COUNTDOWN_TITLE = 'Service begins shortly';
+export const DEFAULT_COUNTDOWN_MINUTES = 5;
 
 /** Lines for the welcome / logo slide. Empty text falls back to "Welcome". */
 export function welcomeLines(welcome: Welcome): string[] {
@@ -26,6 +28,10 @@ function proseSlides(text: string): Slide[] {
   return splitProse(text).map((chunk) => ({ lines: [chunk] }));
 }
 
+export function clampMinutes(minutes: number): number {
+  return Number.isFinite(minutes) ? Math.min(180, Math.max(1, Math.round(minutes))) : DEFAULT_COUNTDOWN_MINUTES;
+}
+
 /** The text-only kinds of item, as editable text. */
 export function draftOf(item: SetlistItem): ItemDraft | null {
   switch (item.kind) {
@@ -37,6 +43,8 @@ export function draftOf(item: SetlistItem): ItemDraft | null {
       return { kind: 'welcome' };
     case 'closing':
       return { kind: 'closing', text: item.text };
+    case 'countdown':
+      return { kind: 'countdown', title: item.title, minutes: item.minutes };
     case 'song':
       return null;
   }
@@ -53,14 +61,66 @@ export function itemTitle(item: SetlistItem): string {
       return 'Welcome slide';
     case 'closing':
       return 'Closing';
+    case 'countdown':
+      return 'Countdown';
     case 'song':
       return 'Song';
   }
 }
 
+// ---- Custom slide order for a song in one service ----
+
+interface FlatSlide {
+  readonly sectionIndex: number;
+  readonly slide: Slide;
+}
+
+function flatSlides(song: Song): FlatSlide[] {
+  return song.sections.flatMap((s, sectionIndex) => s.slides.map((slide) => ({ sectionIndex, slide })));
+}
+
+export function slideCount(song: Song): number {
+  return song.sections.reduce((n, s) => n + s.slides.length, 0);
+}
+
+/** An order is usable if it is not empty and every position exists in the song. */
+export function validOrder(order: readonly number[] | undefined, total: number): order is readonly number[] {
+  return order !== undefined && order.length > 0 && order.length <= 500 && order.every((n) => Number.isInteger(n) && n >= 0 && n < total);
+}
+
+/** The song with its slides in the order chosen for this service. Consecutive slides of one section stay together. */
+export function arranged(song: Song, order: readonly number[] | undefined): Song {
+  const flat = flatSlides(song);
+  if (!validOrder(order, flat.length)) return song;
+  const sections: Section[] = [];
+  for (const position of order) {
+    const entry = flat[position];
+    if (!entry) continue;
+    const original = song.sections[entry.sectionIndex];
+    if (!original) continue;
+    const last = sections[sections.length - 1];
+    if (last && last.label === original.label && last.kind === original.kind) {
+      sections[sections.length - 1] = { ...last, slides: [...last.slides, entry.slide] };
+    } else {
+      sections.push({ id: `s${sections.length}`, label: original.label, kind: original.kind, slides: [entry.slide] });
+    }
+  }
+  return { ...song, sections };
+}
+
+/** Moves one slide from a position to another within the arranged order. */
+export function moveInOrder(order: readonly number[] | undefined, total: number, from: number, to: number): number[] | null {
+  const current = validOrder(order, total) ? [...order] : Array.from({ length: total }, (_, i) => i);
+  if (from < 0 || from >= current.length || to < 0 || to >= current.length || from === to) return null;
+  const [moved] = current.splice(from, 1);
+  if (moved === undefined) return null;
+  current.splice(to, 0, moved);
+  return current;
+}
+
 /**
  * Builds the slides for a setlist item. Songs come from the library; notices, readings,
- * welcome and closing items are made from their own text, so they behave exactly like a song.
+ * welcome, closing and countdown items are made from their own text, so they behave exactly like a song.
  * Returns undefined for a song that is no longer in the library.
  */
 export function deckOf(
@@ -70,12 +130,13 @@ export function deckOf(
 ): Song | undefined {
   const base = { author: null, key: null, source: '', id: item.id };
   const background = item.background;
+  const bg = background ? { background } : {};
   switch (item.kind) {
     case 'song': {
       const song = songs(item.songId);
       if (!song) return undefined;
       const merged = background ?? song.background;
-      return { ...song, itemKind: 'song', ...(merged ? { background: merged } : {}) };
+      return arranged({ ...song, itemKind: 'song', ...(merged ? { background: merged } : {}) }, item.order);
     }
     case 'notice':
       return {
@@ -86,7 +147,7 @@ export function deckOf(
           section(0, 'Notice', item.title.trim() ? [{ lines: [item.title.trim()] }] : []),
           section(1, 'Details', proseSlides(item.body))
         ]),
-        ...(background ? { background } : {})
+        ...bg
       };
     case 'reading':
       return {
@@ -97,7 +158,7 @@ export function deckOf(
           section(0, 'Reading', item.reference.trim() ? [{ lines: [item.reference.trim()] }] : []),
           section(1, 'Passage', proseSlides(item.text))
         ]),
-        ...(background ? { background } : {})
+        ...bg
       };
     case 'welcome':
       return {
@@ -107,7 +168,7 @@ export function deckOf(
         sections: [
           { id: 's0', label: 'Welcome', kind: 'other', slides: [{ lines: welcomeLines(welcome), image: welcome.image }] }
         ],
-        ...(background ? { background } : {})
+        ...bg
       };
     case 'closing': {
       const slides = proseSlides(item.text.trim() === '' ? DEFAULT_CLOSING : item.text);
@@ -116,9 +177,25 @@ export function deckOf(
         title: itemTitle(item),
         itemKind: 'closing',
         sections: compact([section(0, 'Closing', slides)]),
-        ...(background ? { background } : {})
+        ...bg
       };
     }
+    case 'countdown':
+      return {
+        ...base,
+        title: itemTitle(item),
+        itemKind: 'countdown',
+        // The first line is replaced by the time left whenever the slide is drawn.
+        sections: [
+          {
+            id: 's0',
+            label: 'Countdown',
+            kind: 'other',
+            slides: [{ lines: ['0:00', item.title.trim() || DEFAULT_COUNTDOWN_TITLE], timer: true }]
+          }
+        ],
+        ...bg
+      };
   }
 }
 
@@ -133,5 +210,7 @@ export function itemFromDraft(id: string, draft: ItemDraft): SetlistItem {
       return { id, kind: 'welcome' };
     case 'closing':
       return { id, kind: 'closing', text: draft.text.slice(0, 2000) };
+    case 'countdown':
+      return { id, kind: 'countdown', title: draft.title.trim().slice(0, 120), minutes: clampMinutes(draft.minutes) };
   }
 }

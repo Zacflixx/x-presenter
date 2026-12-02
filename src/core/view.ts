@@ -1,15 +1,18 @@
-import { DEFAULT_WELCOME, welcomeLines } from './decks';
+﻿import { DEFAULT_WELCOME, welcomeLines } from './decks';
 import { shortLabel } from './labels';
+import { formatCountdown } from './timers';
 import { flattenFrames } from './presenter';
 import type { Cursor, PresenterState } from './presenter';
 import { DEFAULT_BACKGROUND, styleFor } from './style';
 import type {
   Background,
+  ClockState,
   GridSlide,
   LyricsView,
   OperatorView,
   OutlineItem,
   OutlineSection,
+  PreServiceThumb,
   SetlistItem,
   SlideView,
   Song,
@@ -25,9 +28,20 @@ import type {
 export interface ViewExtras {
   readonly welcome: Welcome;
   readonly defaultBackground: Background;
+  /** Seconds left on each countdown, by item id. */
+  readonly timers: Readonly<Record<string, number>>;
+  /** A quick message shown over the slides, or null. */
+  readonly message: string | null;
 }
 
-export const DEFAULT_EXTRAS: ViewExtras = { welcome: DEFAULT_WELCOME, defaultBackground: DEFAULT_BACKGROUND };
+export const DEFAULT_EXTRAS: ViewExtras = { welcome: DEFAULT_WELCOME, defaultBackground: DEFAULT_BACKGROUND, timers: {}, message: null };
+
+/** The lines of a slide. A countdown slide shows the time left on its first line. */
+function linesOf(slide: { lines: readonly string[]; timer?: boolean }, item: SetlistItem, extras: ViewExtras): readonly string[] {
+  if (!slide.timer) return slide.lines;
+  const fallback = item.kind === 'countdown' ? item.minutes * 60 : 0;
+  return [formatCountdown(extras.timers[item.id] ?? fallback), ...slide.lines.slice(1)];
+}
 
 function slideTotal(song: Song): number {
   return song.sections.reduce((n, s) => n + s.slides.length, 0);
@@ -60,7 +74,7 @@ function frameToLyrics(
     songTitle: song.title,
     sectionLabel: section.label,
     sectionKind: section.kind,
-    lines: slide.lines,
+    lines: linesOf(slide, item, extras),
     image: slide.image ?? null,
     style: styleOf(song, extras),
     slideNumber: frame.slideIndex + 1,
@@ -91,25 +105,27 @@ export function buildProjectorView(
       kind: 'logo',
       lines: welcomeLines(extras.welcome),
       image: extras.welcome.image,
-      style: styleFor(extras.defaultBackground)
+      style: styleFor(extras.defaultBackground),
+      message: extras.message
     };
   }
   if (state.mode === 'clear') {
     // Clear keeps the background of the slide that was showing.
-    return { kind: 'clear', style: lyrics?.style ?? styleFor(extras.defaultBackground) };
+    return { kind: 'clear', style: lyrics?.style ?? styleFor(extras.defaultBackground), message: extras.message };
   }
-  if (lyrics) return { kind: 'lyrics', ...lyrics };
+  if (lyrics) return { kind: 'lyrics', message: extras.message, ...lyrics };
   return {
     kind: 'logo',
     lines: welcomeLines(extras.welcome),
     image: extras.welcome.image,
-    style: styleFor(extras.defaultBackground)
+    style: styleFor(extras.defaultBackground),
+    message: extras.message
   };
 }
 
 /** A lyrics slide as a SlideView, or null. Used for the "next" preview. */
 export function lyricsToSlideView(lyrics: LyricsView | null): SlideView | null {
-  return lyrics ? { kind: 'lyrics', ...lyrics } : null;
+  return lyrics ? { kind: 'lyrics', message: null, ...lyrics } : null;
 }
 
 function sectionChips(song: Song, active: Cursor | undefined, itemIndex: number): OutlineSection[] {
@@ -134,7 +150,8 @@ function overview(
   itemIndex: number,
   itemCount: number,
   current: Cursor | undefined,
-  next: Cursor | undefined
+  next: Cursor | undefined,
+  extras: ViewExtras
 ): SongOverview {
   const slides: GridSlide[] = [];
   song.sections.forEach((section, sectionIndex) => {
@@ -147,7 +164,9 @@ function overview(
         sectionLabel: section.label,
         short: shortLabel(section.label, section.kind),
         kind: section.kind,
-        lines: slide.lines,
+        lines: linesOf(slide, item, extras),
+        image: slide.image ?? null,
+        style: styleOf(song, extras),
         current: current !== undefined && sameFrame(here, current),
         next: next !== undefined && sameFrame(here, next)
       });
@@ -162,6 +181,7 @@ function overview(
     key: song.key,
     author: song.author,
     cue: item.cue ?? null,
+    customOrder: item.kind === 'song' && item.order !== undefined,
     slides,
     sections: sectionChips(song, current, itemIndex),
     currentSlide: Math.max(0, slides.findIndex((s) => s.current))
@@ -178,6 +198,21 @@ function upcomingOf(
   return lyrics
     ? { sectionLabel: lyrics.sectionLabel, songTitle: lyrics.songTitle, songSlideNumber: lyrics.songSlideNumber }
     : null;
+}
+
+/** The items before the first song, one thumbnail each. Empty if the first item is a song. */
+function preServiceOf(setlist: readonly SetlistItem[], lookup: SongLookup, extras: ViewExtras, current: Cursor | undefined): PreServiceThumb[] {
+  const firstSong = setlist.findIndex((i) => i.kind === 'song');
+  const end = firstSong === -1 ? setlist.length : firstSong;
+  const thumbs: PreServiceThumb[] = [];
+  for (let itemIndex = 0; itemIndex < end && thumbs.length < 8; itemIndex++) {
+    const item = setlist[itemIndex];
+    const song = item ? lookup(item) : undefined;
+    const view = frameToLyrics({ itemIndex, sectionIndex: 0, slideIndex: 0 }, setlist, lookup, extras);
+    if (!item || !song || !view) continue;
+    thumbs.push({ itemId: item.id, itemIndex, itemKind: item.kind, title: song.title, slideCount: slideTotal(song), active: current?.itemIndex === itemIndex, view });
+  }
+  return thumbs;
 }
 
 /** What the operator window and the phone remote show. */
@@ -211,11 +246,12 @@ export function buildOperatorView(
       key: song.key,
       slideCount: slideTotal(song),
       cue: item.cue ?? null,
+      minutes: item.kind === 'countdown' ? item.minutes : null,
       active: currentFrame?.itemIndex === itemIndex,
       sections: sectionChips(song, currentFrame, itemIndex)
     });
     if (itemIndex === selectedItem) {
-      songView = overview(song, item, itemIndex, setlist.length, currentFrame, nextFrame);
+      songView = overview(song, item, itemIndex, setlist.length, currentFrame, nextFrame, extras);
     }
   });
 
@@ -226,13 +262,15 @@ export function buildOperatorView(
     next: frameToLyrics(nextFrame, setlist, lookup, extras),
     upcoming,
     song: songView,
+    preService: preServiceOf(setlist, lookup, extras, currentFrame),
     outline
   };
 }
 
 /** What the band and singers see: the current slide big, and what comes next. */
-export function buildStageView(view: OperatorView): StageView {
+export function buildStageView(view: OperatorView, clock: ClockState): StageView {
   return {
+    clock,
     mode: view.mode,
     songTitle: view.current?.songTitle ?? null,
     sectionLabel: view.current?.sectionLabel ?? null,
@@ -241,3 +279,5 @@ export function buildStageView(view: OperatorView): StageView {
     nextLines: view.next?.lines ?? []
   };
 }
+
+

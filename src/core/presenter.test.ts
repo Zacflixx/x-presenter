@@ -1,6 +1,7 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { applyPresenterCommand, flattenFrames, initialPresenter, reconcile } from './presenter';
 import type { PresenterCommand, PresenterState } from './presenter';
+import { EMPTY_TIMERS } from './timers';
 import { addSong, moveItem, removeItem, removeSong, setCue } from './setlist';
 import { AMAZING_GRACE_PLAIN, BE_THOU_MY_VISION_CHORDPRO, lookupOf, makeSong } from './testSongs';
 import type { SetlistItem } from './types';
@@ -153,12 +154,12 @@ describe('song overview for the operator grid', () => {
 
   it('builds the stage view from the operator view', () => {
     const op = buildOperatorView(run(initialPresenter(), { type: 'jump', itemIndex: 0, sectionIndex: 0 }), setlist, lookup);
-    const stage = buildStageView(op);
+    const stage = buildStageView(op, EMPTY_TIMERS.clock);
     expect(stage.songTitle).toBe('Amazing Grace');
     expect(stage.lines[0]).toBe('Amazing grace, how sweet the sound,');
     expect(stage.nextLabel).toContain('Verse 2');
     expect(stage.nextLines[0]).toBe("'Twas grace that taught my heart to fear,");
-    expect(buildStageView(buildOperatorView(initialPresenter(), [], lookup))).toMatchObject({ lines: [], nextLabel: null });
+    expect(buildStageView(buildOperatorView(initialPresenter(), [], lookup), EMPTY_TIMERS.clock)).toMatchObject({ lines: [], nextLabel: null });
   });
 });
 

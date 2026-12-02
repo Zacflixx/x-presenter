@@ -1,5 +1,6 @@
-import type { Cursor } from './presenter';
-import type { ServiceSummary, SetlistItem } from './types';
+﻿import type { Cursor } from './presenter';
+import { EMPTY_TIMERS } from './timers';
+import type { ServiceSummary, ServiceTimers, SetlistItem } from './types';
 
 /** One saved service (a setlist for a particular date). */
 export interface ServiceRecord {
@@ -10,6 +11,8 @@ export interface ServiceRecord {
   readonly items: readonly SetlistItem[];
   /** Where the service was left, so opening it again resumes there. */
   readonly cursor: Cursor;
+  /** The service clock and countdowns, kept with the service so they survive a restart. */
+  readonly timers: ServiceTimers;
 }
 
 export const START_CURSOR: Cursor = { itemIndex: 0, sectionIndex: 0, slideIndex: 0 };
@@ -34,7 +37,7 @@ export function cleanTitle(title: string, fallback: string = DEFAULT_SERVICE_TIT
 }
 
 export function newService(id: string, title: string, date: string): ServiceRecord {
-  return { id, title: cleanTitle(title), date: isIsoDate(date) ? date : '1970-01-01', items: [], cursor: START_CURSOR };
+  return { id, title: cleanTitle(title), date: isIsoDate(date) ? date : '1970-01-01', items: [], cursor: START_CURSOR, timers: EMPTY_TIMERS };
 }
 
 /** A copy of a service with fresh item ids, so editing one never touches the other. */
@@ -49,7 +52,8 @@ export function duplicateService(
     title: cleanTitle(`${source.title} (copy)`),
     date: isIsoDate(date) ? date : source.date,
     items: source.items.map((item) => ({ ...item, id: newItemId() })),
-    cursor: START_CURSOR
+    cursor: START_CURSOR,
+    timers: { ...EMPTY_TIMERS, clock: { ...EMPTY_TIMERS.clock, plannedMin: source.timers.clock.plannedMin } }
   };
 }
 
@@ -61,3 +65,4 @@ export function sortServices(list: readonly ServiceRecord[]): ServiceRecord[] {
 export function summarise(list: readonly ServiceRecord[]): ServiceSummary[] {
   return sortServices(list).map((s) => ({ id: s.id, title: s.title, date: s.date, itemCount: s.items.length }));
 }
+

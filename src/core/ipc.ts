@@ -1,5 +1,15 @@
 import type { PresenterCommand } from './presenter';
-import type { AppSnapshot, Background, ItemDraft, MediaRef, SetlistItem, SlideView, StageView, Welcome } from './types';
+import type {
+  AppSnapshot,
+  Background,
+  ItemDraft,
+  MediaRef,
+  QuickMessage,
+  SetlistItem,
+  SlideView,
+  StageView,
+  Welcome
+} from './types';
 
 /** Names of the messages between the windows and the main process. */
 export const CHANNELS = {
@@ -15,8 +25,26 @@ export const CHANNELS = {
   getProjectorView: 'xp:get-projector-view',
   projectorView: 'xp:projector-view',
   getStageView: 'xp:get-stage-view',
-  stageView: 'xp:stage-view'
+  stageView: 'xp:stage-view',
+  menu: 'xp:menu'
 } as const;
+
+/** Commands the native menu sends to the operator window (things only the window can do, such as opening a dialog). */
+export type MenuCommand =
+  | 'new-song'
+  | 'import-songs'
+  | 'open-library'
+  | 'open-services'
+  | 'open-appearance'
+  | 'open-messages'
+  | 'edit-current'
+  | 'shortcuts'
+  | 'focus-search'
+  | 'add-notice'
+  | 'add-reading'
+  | 'add-welcome'
+  | 'add-closing'
+  | 'add-countdown';
 
 /** The two extra windows. */
 export type OutputName = 'projector' | 'stage';
@@ -55,7 +83,19 @@ export type AppAction =
   | { readonly type: 'service/duplicate'; readonly id: string }
   | { readonly type: 'service/delete'; readonly id: string }
   | { readonly type: 'settings/welcome'; readonly welcome: Welcome }
-  | { readonly type: 'settings/background'; readonly background: Background };
+  | { readonly type: 'settings/background'; readonly background: Background }
+  | { readonly type: 'settings/messages'; readonly messages: readonly QuickMessage[] }
+  | { readonly type: 'media/remove'; readonly file: string }
+  /** Drag and drop in the setlist. */
+  | { readonly type: 'setlist/reorder'; readonly itemId: string; readonly toIndex: number }
+  /** Drag and drop of slides within a song, for this service only. Positions are in the arranged order. */
+  | { readonly type: 'item/slideMove'; readonly itemId: string; readonly from: number; readonly to: number }
+  | { readonly type: 'item/slideReset'; readonly itemId: string }
+  | { readonly type: 'timer/clock'; readonly op: 'start' | 'pause' | 'reset' | 'planned'; readonly minutes?: number }
+  | { readonly type: 'timer/countdown'; readonly itemId: string; readonly op: 'start' | 'pause' | 'reset' }
+  | { readonly type: 'message/show'; readonly id: string | null }
+  | { readonly type: 'history/undo' }
+  | { readonly type: 'history/redo' };
 
 export interface EditableSong {
   readonly id: string;
@@ -81,4 +121,5 @@ export interface XPApi {
   onProjectorView(callback: (view: SlideView) => void): () => void;
   getStageView(): Promise<StageView>;
   onStageView(callback: (view: StageView) => void): () => void;
+  onMenu(callback: (command: MenuCommand) => void): () => void;
 }

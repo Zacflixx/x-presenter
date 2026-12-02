@@ -53,6 +53,28 @@ export function removeSong(list: readonly SetlistItem[], songId: string): Setlis
   return list.filter((item) => !(item.kind === 'song' && item.songId === songId));
 }
 
+/** Moves an item to a new position (drag and drop). Out-of-range targets are clamped. */
+export function moveTo(list: readonly SetlistItem[], itemId: string, toIndex: number): SetlistItem[] {
+  const from = list.findIndex((item) => item.id === itemId);
+  if (from < 0) return [...list];
+  const copy = [...list];
+  const [moved] = copy.splice(from, 1);
+  if (!moved) return [...list];
+  copy.splice(Math.min(Math.max(0, Math.round(toIndex)), copy.length), 0, moved);
+  return copy;
+}
+
+/** Sets a custom slide order for a song item, or clears it (null) to restore the song's own order. */
+export function setOrder(list: readonly SetlistItem[], itemId: string, order: readonly number[] | null): SetlistItem[] {
+  return list.map((item) => {
+    if (item.id !== itemId) return item;
+    if (order !== null) return { ...item, order };
+    const { order: removed, ...rest } = item;
+    void removed;
+    return rest as SetlistItem;
+  });
+}
+
 /** Moves an item up (-1) or down (+1). Out-of-range moves leave the list unchanged. */
 export function moveItem(list: readonly SetlistItem[], itemId: string, delta: -1 | 1): SetlistItem[] {
   const from = list.findIndex((item) => item.id === itemId);
