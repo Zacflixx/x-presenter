@@ -38,6 +38,9 @@ To run from the project folder instead: open PowerShell there, run `npm install`
 - A song is noted the first time it goes live on a day. Blank, Logo, Clear and Share do not count. It cannot send anything to CCLI for you, and only songs shown since this version was installed are listed.
 - In the same window, tick **Show the writer, copyright and CCLI number in small print on the first slide of each song** to put a credit line on the screen.
 
+### Custom slide order
+Dragging, duplicating or removing slides in a service gives that song its own order for that service. If you later change the song so it has a different number of slides (new words, or Reflow), that order no longer fits, so X-Presenter resets it to the song's own order and tells you. **Restore song order** (above the slides) does it by hand.
+
 ### Fix a word without leaving the slides
 **Double-click a slide** to edit its words right there. Press **Enter** or click away to save, **Shift + Enter** for a new line, **Esc** to cancel. The change is saved into the song in the library, so every service uses it (Ctrl+Z undoes it). Chords are shown as typed, for example [G]. Notices and readings open their own editor instead. Right-click a slide, Edit these words here, does the same.
 

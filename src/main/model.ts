@@ -592,6 +592,7 @@ export class AppModel {
         }
         this.putSong(action.id, record.title, record.source, record.background, action.maxLines === null ? undefined : clampLines(action.maxLines));
         this.afterItemsChange();
+        problem = this.takeOrdersNote();
         break;
       }
       case 'settings/chords':
@@ -844,7 +845,39 @@ export class AppModel {
       ...(background ? { background } : {}),
       ...(maxLines !== undefined ? { maxLines } : {})
     });
+    if (this.dropStaleOrders(id)) this.ordersReset = true;
     return song;
+  }
+
+  /**
+   * A custom slide order is a list of positions in the song's slides. When the song's slides change (its words, or
+   * Reflow) those positions point at the wrong slides, so the order is dropped. Returns true if any was.
+   */
+  private dropStaleOrders(songId: string): boolean {
+    const song = this.songs.get(songId);
+    if (!song) return false;
+    const total = slideCount(song);
+    let dropped = false;
+    this.services = this.services.map((s) => {
+      let here = false;
+      const items = s.items.map((item) => {
+        if (item.kind !== 'song' || item.songId !== songId || item.order === undefined || item.orderOf === undefined || item.orderOf === total) return item;
+        here = true;
+        return setOrder([item], item.id, null)[0] ?? item;
+      });
+      if (here) dropped = true;
+      return here ? { ...s, items } : s;
+    });
+    return dropped;
+  }
+
+  private ordersReset = false;
+
+  /** A message for the screen when a custom slide order had to be reset because the song changed. */
+  private takeOrdersNote(): string | null {
+    if (!this.ordersReset) return null;
+    this.ordersReset = false;
+    return 'The slides of that song changed, so its custom slide order in your services was reset to the song\u2019s own order.';
   }
 
   private saveSong(id: string | null, title: string, source: string, background: Background | null): string | null {
@@ -853,7 +886,7 @@ export class AppModel {
     const songId = id !== null && this.songs.has(id) ? id : this.deps.newId();
     this.putSong(songId, title, source, this.cleanBackground(background) ?? undefined, this.records.get(songId)?.maxLines);
     this.afterItemsChange();
-    return null;
+    return this.takeOrdersNote();
   }
 
   /**
@@ -933,7 +966,7 @@ export class AppModel {
     if (parseSong(next, { title: song.title }).sections.length === 0) return 'That change would leave the song with no words.';
     this.putSong(song.id, record?.title ?? song.title, next, record?.background, record?.maxLines);
     this.afterItemsChange();
-    return null;
+    return this.takeOrdersNote();
   }
 
   private moveSlide(itemId: string, from: number, to: number): string | null {
@@ -954,7 +987,7 @@ export class AppModel {
     if (order) {
       // Putting every slide back in its own place means there is no custom order any more.
       const original = order.length === total && order.every((value, index) => value === index);
-      this.setItems(setOrder(this.items(), itemId, original ? null : order));
+      this.setItems(setOrder(this.items(), itemId, original ? null : order, total));
     }
     return null;
   }

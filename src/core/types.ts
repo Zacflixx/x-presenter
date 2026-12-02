@@ -232,6 +232,11 @@ export interface SetlistItemBase {
    * A position may appear twice (repeat the chorus) or not at all (skip a verse).
    */
   readonly order?: readonly number[];
+  /**
+   * How many slides the song had when `order` was made. If the song's slides change (its words, or Reflow), the order no
+   * longer fits and is dropped, instead of picking the wrong slides.
+   */
+  readonly orderOf?: number;
 }
 
 export type SetlistItem = SetlistItemBase &

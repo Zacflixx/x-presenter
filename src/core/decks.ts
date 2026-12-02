@@ -89,9 +89,11 @@ export function validOrder(order: readonly number[] | undefined, total: number):
 }
 
 /** The song with its slides in the order chosen for this service. Consecutive slides of one section stay together. */
-export function arranged(song: Song, order: readonly number[] | undefined): Song {
+export function arranged(song: Song, order: readonly number[] | undefined, orderOf?: number): Song {
   const flat = flatSlides(song);
   if (!validOrder(order, flat.length)) return song;
+  // An order made for a different number of slides would pick the wrong ones. Show the song in its own order instead.
+  if (orderOf !== undefined && orderOf !== flat.length) return song;
   const sections: Section[] = [];
   for (const position of order) {
     const entry = flat[position];
@@ -153,7 +155,7 @@ export function deckOf(
       const song = songs(item.songId);
       if (!song) return undefined;
       const merged = background ?? song.background;
-      return arranged({ ...song, itemKind: 'song', ...(merged ? { background: merged } : {}) }, item.order);
+      return arranged({ ...song, itemKind: 'song', ...(merged ? { background: merged } : {}) }, item.order, item.orderOf);
     }
     case 'notice':
       return {

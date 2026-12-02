@@ -75,12 +75,13 @@ export function moveTo(list: readonly SetlistItem[], itemId: string, toIndex: nu
 }
 
 /** Sets a custom slide order for a song item, or clears it (null) to restore the song's own order. */
-export function setOrder(list: readonly SetlistItem[], itemId: string, order: readonly number[] | null): SetlistItem[] {
+export function setOrder(list: readonly SetlistItem[], itemId: string, order: readonly number[] | null, total?: number): SetlistItem[] {
   return list.map((item) => {
     if (item.id !== itemId) return item;
-    if (order !== null) return { ...item, order };
-    const { order: removed, ...rest } = item;
+    if (order !== null) return { ...item, order, ...(total !== undefined ? { orderOf: total } : {}) };
+    const { order: removed, orderOf: removedOf, ...rest } = item;
     void removed;
+    void removedOf;
     return rest as SetlistItem;
   });
 }

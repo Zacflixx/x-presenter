@@ -136,9 +136,11 @@ function parseCursor(raw: unknown): Cursor {
 function parseItem(raw: unknown, songIds: ReadonlySet<string>): SetlistItem | null {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null;
   const order = Array.isArray(raw.order) && raw.order.length <= 500 && (raw.order as unknown[]).every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 0) ? { order: raw.order as number[] } : {};
+  const orderOf = order.order && typeof raw.orderOf === 'number' && Number.isInteger(raw.orderOf) && raw.orderOf > 0 && raw.orderOf <= 2000 ? { orderOf: raw.orderOf } : {};
   const common = {
     id: raw.id,
     ...order,
+    ...orderOf,
     ...(typeof raw.cue === 'string' && raw.cue.trim() !== '' ? { cue: raw.cue.slice(0, 300) } : {}),
     ...(parseBackground(raw.background) ? { background: parseBackground(raw.background) as Background } : {})
   };
