@@ -696,8 +696,11 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     // Nothing may use the camera, microphone or screen, except the projector page capturing the screen the operator chose.
+    // In this version of Electron, sharing a screen or window asks for "media" (not "display-capture"), so the projector
+    // page needs "media" too. It only ever gets the one screen or window the operator chose, handed over by the
+    // display-media handler, and nothing in the projector page asks for the camera or microphone.
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) =>
-      callback(((permission as string) === 'display-capture' && projector.ownsWebContents(wc)) || (permission === 'media' && followHost.owns(wc)))
+      callback((((permission as string) === 'display-capture' || permission === 'media') && projector.ownsWebContents(wc)) || (permission === 'media' && followHost.owns(wc)))
     );
     // Naming the speakers needs the media permission check to pass. That only reveals device names; asking for the
     // microphone or camera is still refused above, and nothing in the app ever asks.
