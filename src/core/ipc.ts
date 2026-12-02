@@ -21,6 +21,7 @@ export const CHANNELS = {
   getItem: 'xp:get-item',
   importFiles: 'xp:import-files',
   pickImage: 'xp:pick-image',
+  pickVideo: 'xp:pick-video',
   openOutput: 'xp:open-output',
   closeOutput: 'xp:close-output',
   getProjectorView: 'xp:get-projector-view',
@@ -124,6 +125,8 @@ export interface XPApi {
   importFiles(): Promise<number>;
   /** Opens a picture picker and copies the picture into the app. Null if cancelled or unreadable. */
   pickImage(): Promise<MediaRef | null>;
+  /** Opens a video picker, copies the video into the app and checks it plays. Null if cancelled or unusable. */
+  pickVideo(): Promise<MediaRef | null>;
   openOutput(name: OutputName, displayId: number): void;
   closeOutput(name: OutputName): void;
   getProjectorView(): Promise<SlideView>;

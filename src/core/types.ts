@@ -1,4 +1,4 @@
-﻿// Shared types. Pure TypeScript: no Electron or React imports anywhere in src/core.
+// Shared types. Pure TypeScript: no Electron or React imports anywhere in src/core.
 
 export type SectionKind =
   | 'verse'
@@ -45,14 +45,18 @@ export type Background =
   | { readonly kind: 'color'; readonly color: string }
   | { readonly kind: 'gradient'; readonly from: string; readonly to: string; readonly angle: number }
   /** `maxLuminance` is the brightest area of the picture (0 to 1), measured when it was imported. */
-  | { readonly kind: 'image'; readonly file: string; readonly maxLuminance: number };
+  | { readonly kind: 'image'; readonly file: string; readonly maxLuminance: number }
+  /** A short looping video. poster is a still frame used for thumbnails, and maxLuminance the brightest area seen in sample frames. */
+  | { readonly kind: 'video'; readonly file: string; readonly poster: string | null; readonly maxLuminance: number };
 
 /** Everything the screen needs to draw a background and keep the text readable. */
 export interface StageStyle {
   /** CSS background value for a colour or gradient (also the fallback under a picture). */
   readonly base: string;
-  /** Picture file name in the media folder, or null. */
+  /** Picture file name in the media folder (or a video's poster frame), or null. */
   readonly image: string | null;
+  /** Looping video file name in the media folder, or null. Only the real projector plays it. */
+  readonly video: string | null;
   /** Black overlay strength, 0 to 1. Added automatically so the text always passes WCAG AA. */
   readonly overlay: number;
   readonly textColor: string;
@@ -62,7 +66,9 @@ export interface StageStyle {
 
 /** A picture copied into the app's media folder. */
 export interface MediaRef {
+  readonly kind: 'image' | 'video';
   readonly file: string;
+  readonly poster?: string;
   /** Original file name without extension, for the media bin. */
   readonly name: string;
   readonly maxLuminance: number;
@@ -79,7 +85,10 @@ export type ItemKind = 'song' | 'notice' | 'reading' | 'welcome' | 'closing' | '
 
 /** A picture in the media library (imported by the user). */
 export interface MediaEntry {
+  readonly kind: 'image' | 'video';
   readonly file: string;
+  /** A video's poster frame. */
+  readonly poster?: string;
   readonly name: string;
   readonly maxLuminance: number;
 }

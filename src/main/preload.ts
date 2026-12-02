@@ -20,6 +20,7 @@ const api: XPApi = {
   getItem: (itemId) => ipcRenderer.invoke(CHANNELS.getItem, itemId) as Promise<SetlistItem | null>,
   importFiles: () => ipcRenderer.invoke(CHANNELS.importFiles) as Promise<number>,
   pickImage: () => ipcRenderer.invoke(CHANNELS.pickImage) as Promise<MediaRef | null>,
+  pickVideo: () => ipcRenderer.invoke(CHANNELS.pickVideo) as Promise<MediaRef | null>,
   openOutput: (name: OutputName, displayId) => ipcRenderer.send(CHANNELS.openOutput, name, displayId),
   closeOutput: (name: OutputName) => ipcRenderer.send(CHANNELS.closeOutput, name),
   getProjectorView: () => ipcRenderer.invoke(CHANNELS.getProjectorView) as Promise<SlideView>,

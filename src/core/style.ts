@@ -21,6 +21,7 @@ export function sameBackground(a: Background, b: Background): boolean {
   if (a.kind === 'gradient' && b.kind === 'gradient') {
     return a.from.toLowerCase() === b.from.toLowerCase() && a.to.toLowerCase() === b.to.toLowerCase() && a.angle === b.angle;
   }
+  if (a.kind === 'video' && b.kind === 'video') return a.file === b.file;
   return a.kind === 'image' && b.kind === 'image' && a.file === b.file;
 }
 
@@ -92,12 +93,13 @@ function safeColor(value: string, fallback: string): string {
  * The result always has a contrast of at least 4.5, up to the 85% overlay limit.
  */
 export function styleFor(background: Background): StageStyle {
-  if (background.kind === 'image') {
+  if (background.kind === 'image' || background.kind === 'video') {
     const maxLum = Math.min(1, Math.max(0, background.maxLuminance));
     const overlay = overlayFor(maxLum);
     return {
       base: '#0c1730',
-      image: background.file,
+      image: background.kind === 'image' ? background.file : background.poster,
+      video: background.kind === 'video' ? background.file : null,
       overlay,
       textColor: WHITE,
       contrast: contrastBetween(1, darkened(maxLum, overlay))
@@ -120,15 +122,16 @@ export function styleFor(background: Background): StageStyle {
   const darkTextContrast = contrastBetween(luminance(DARK_TEXT), darkest);
   const whiteContrast = contrastBetween(1, lightest);
   if (whiteContrast >= AA) {
-    return { base, image: null, overlay: 0, textColor: WHITE, contrast: whiteContrast };
+    return { base, image: null, video: null, overlay: 0, textColor: WHITE, contrast: whiteContrast };
   }
   if (darkTextContrast >= AA) {
-    return { base, image: null, overlay: 0, textColor: DARK_TEXT, contrast: darkTextContrast };
+    return { base, image: null, video: null, overlay: 0, textColor: DARK_TEXT, contrast: darkTextContrast };
   }
   const overlay = overlayFor(lightest);
   return {
     base,
     image: null,
+    video: null,
     overlay,
     textColor: WHITE,
     contrast: contrastBetween(1, darkened(lightest, overlay))

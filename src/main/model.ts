@@ -1,4 +1,5 @@
 import { deckOf, moveInOrder, slideCount } from '../core/decks';
+import { isMediaName, isVideoName } from '../core/media';
 import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
 import { applyPresenterCommand, initialPresenter, reconcile } from '../core/presenter';
@@ -100,7 +101,8 @@ interface HistoryEntry {
   readonly items: readonly SetlistItem[];
 }
 
-const MEDIA_NAME = /^[a-z0-9-]+\.(png|jpg)$/;
+/** A picture file in the media folder (a video is not allowed where a picture is needed). */
+const isPictureName = (name: string): boolean => isMediaName(name) && !isVideoName(name);
 const HISTORY_LIMIT = 100;
 
 /** Actions that undo and redo cover: edits to songs and to the setlist. */
@@ -314,7 +316,7 @@ export class AppModel {
   /** Adds a picture to the media library (called after a picture is imported). */
   addMedia(ref: MediaRef): void {
     if (this.settings.media.some((m) => m.file === ref.file)) return;
-    const media = [...this.settings.media, { file: ref.file, name: ref.name.slice(0, 60) || 'Picture', maxLuminance: ref.maxLuminance }];
+    const media = [...this.settings.media, { kind: ref.kind, file: ref.file, ...(ref.poster ? { poster: ref.poster } : {}), name: ref.name.slice(0, 60) || (ref.kind === 'video' ? 'Loop' : 'Picture'), maxLuminance: ref.maxLuminance }];
     this.settings = { ...this.settings, media };
     this.saveNow();
     this.onChange();
@@ -451,19 +453,23 @@ export class AppModel {
           ...this.settings,
           welcome: {
             text: action.welcome.text.slice(0, 400),
-            image: action.welcome.image !== null && MEDIA_NAME.test(action.welcome.image) ? action.welcome.image : null
+            image: action.welcome.image !== null && isPictureName(action.welcome.image) ? action.welcome.image : null
           }
         };
         this.decks = new WeakMap();
         this.saveNow();
         break;
-      case 'settings/background':
-        this.settings = {
-          ...this.settings,
-          defaultBackground: this.cleanBackground(action.background) ?? DEFAULT_BACKGROUND
-        };
-        this.saveNow();
+      case 'settings/background': {
+        // A background that is not well formed is ignored, not turned into the built-in one.
+        const clean = this.cleanBackground(action.background);
+        if (clean) {
+          this.settings = { ...this.settings, defaultBackground: clean };
+          this.saveNow();
+        } else {
+          problem = 'That background could not be used.';
+        }
         break;
+      }
     }
     if (before && this.changedSince(before)) this.pushUndo(before);
     this.onChange();
@@ -553,7 +559,10 @@ export class AppModel {
   /** Only accepts backgrounds that are well formed (colours, picture names). */
   private cleanBackground(bg: Background | null): Background | null {
     if (!bg) return null;
-    if (bg.kind === 'image') return MEDIA_NAME.test(bg.file) ? bg : null;
+    if (bg.kind === 'image') return isPictureName(bg.file) ? bg : null;
+    if (bg.kind === 'video') {
+      return isMediaName(bg.file) && isVideoName(bg.file) && (bg.poster === null || isPictureName(bg.poster)) ? bg : null;
+    }
     const ok = (c: string): boolean => /^#[0-9a-fA-F]{6}$/.test(c);
     if (bg.kind === 'color') return ok(bg.color) ? bg : null;
     return ok(bg.from) && ok(bg.to) ? bg : null;

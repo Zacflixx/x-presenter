@@ -12,7 +12,8 @@ import {
   todayIso
 } from './services';
 import { addDraft, addSong, removeSong, setCue, updateItem } from './setlist';
-import { AA, DEFAULT_BACKGROUND, DARK_TEXT, WHITE, contrastBetween, luminance, overlayFor, styleFor } from './style';
+import { isMediaName, isVideoName } from './media';
+import { AA, DEFAULT_BACKGROUND, DARK_TEXT, WHITE, contrastBetween, luminance, overlayFor, sameBackground, styleFor } from './style';
 import { AMAZING_GRACE_PLAIN, makeSong } from './testSongs';
 import type { SetlistItem, Song, Welcome } from './types';
 import { buildOperatorView, buildProjectorView } from './view';
@@ -213,5 +214,27 @@ describe('saved services', () => {
     expect(copy.items[0]).toEqual({ id: 'new1', kind: 'song', songId: 'grace' });
     expect(copy.cursor.sectionIndex).toBe(0);
     expect(source.items[0]?.id).toBe('item1');
+  });
+});
+
+describe('video loop backgrounds', () => {
+  it('keeps the poster for thumbnails, names the video, and darkens it like a picture', () => {
+    const style = styleFor({ kind: 'video', file: 'a.mp4', poster: 'a-poster.jpg', maxLuminance: 0.9 });
+    expect(style.video).toBe('a.mp4');
+    expect(style.image).toBe('a-poster.jpg');
+    expect(style.overlay).toBeGreaterThan(0.5);
+    expect(style.contrast).toBeGreaterThanOrEqual(AA);
+    expect(styleFor({ kind: 'video', file: 'a.mp4', poster: null, maxLuminance: 0 })).toMatchObject({ image: null, overlay: 0 });
+    expect(styleFor({ kind: 'image', file: 'a.jpg', maxLuminance: 0.5 }).video).toBeNull();
+    expect(styleFor(DEFAULT_BACKGROUND).video).toBeNull();
+  });
+  it('compares backgrounds, and checks media file names', () => {
+    expect(sameBackground({ kind: 'video', file: 'a.mp4', poster: null, maxLuminance: 0.1 }, { kind: 'video', file: 'a.mp4', poster: 'p.jpg', maxLuminance: 0.9 })).toBe(true);
+    expect(sameBackground({ kind: 'video', file: 'a.mp4', poster: null, maxLuminance: 0.1 }, { kind: 'image', file: 'a.mp4', maxLuminance: 0.1 })).toBe(false);
+    expect(isMediaName('6b116e07-c888-417a.webm')).toBe(true);
+    expect(isMediaName('abc-poster.jpg')).toBe(true);
+    expect(isVideoName('a.mp4')).toBe(true);
+    expect(isVideoName('a.png')).toBe(false);
+    for (const bad of ['../x.png', 'a.exe', 'a.MP4', 'a b.png', '', 'x/y.png', 'a.png.exe']) expect(isMediaName(bad), bad).toBe(false);
   });
 });

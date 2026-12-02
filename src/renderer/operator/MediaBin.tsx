@@ -45,6 +45,12 @@ export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): Rea
     });
   };
 
+  const importLoop = (): void => {
+    void window.xp.pickVideo().then((ref) => {
+      if (ref) setNotice(`Imported the loop "${ref.name}". It plays on the projector; this window shows one frame.`);
+    });
+  };
+
   const count = tab === 'backgrounds' ? BUILT_IN_BACKGROUNDS.length + settings.media.length : tab === 'media' ? settings.media.length : 0;
 
   return (
@@ -81,7 +87,11 @@ export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): Rea
             );
           })}
           {settings.media.map((m) => {
-            const background: Background = { kind: 'image', file: m.file, maxLuminance: m.maxLuminance };
+            const isLoop = m.kind === 'video';
+            const background: Background = isLoop
+              ? { kind: 'video', file: m.file, poster: m.poster ?? null, maxLuminance: m.maxLuminance }
+              : { kind: 'image', file: m.file, maxLuminance: m.maxLuminance };
+            const thumb = isLoop ? m.poster : m.file;
             return (
               <li key={m.file} className="has-remove">
                 <button
@@ -90,7 +100,9 @@ export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): Rea
                   onClick={(e) => apply(background, e.shiftKey)}
                   aria-label={`${m.name} picture`}
                 >
-                  <span className="bin-thumb" style={{ backgroundImage: `url("${mediaUrl(m.file)}")` }} />
+                  <span className="bin-thumb" style={thumb ? { backgroundImage: `url("${mediaUrl(thumb)}")` } : undefined}>
+                    {isLoop ? <span className="play-badge" aria-hidden="true">Loop</span> : null}
+                  </span>
                   <span className="bin-name">{m.name}</span>
                 </button>
                 <button type="button" className="bin-remove" aria-label={`Remove ${m.name} from the bin`} title="Remove from the bin" onClick={() => dispatch({ type: 'media/remove', file: m.file })}>
@@ -107,12 +119,20 @@ export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): Rea
               <span className="bin-name">Import picture...</span>
             </button>
           </li>
+          <li>
+            <button type="button" className="bin-item import" onClick={importLoop}>
+              <span className="bin-thumb add">
+                <Icon name="plus" size={20} />
+              </span>
+              <span className="bin-name">Import loop...</span>
+            </button>
+          </li>
         </ul>
       ) : null}
 
       {tab === 'media' ? (
         <ul className="bin-items" aria-label="Imported pictures">
-          {settings.media.map((m) => (
+          {settings.media.filter((m) => m.kind === 'image').map((m) => (
             <li key={m.file}>
               <button
                 type="button"

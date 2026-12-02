@@ -22,7 +22,7 @@ function ProjectorApp(): React.JSX.Element {
 
   return (
     <div className="projector">
-      <Stage view={view} />
+      <Stage view={view} animate />
     </div>
   );
 }

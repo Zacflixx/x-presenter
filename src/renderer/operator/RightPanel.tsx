@@ -200,6 +200,10 @@ function LayersSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
   const { defaultBackground, media } = snapshot.settings;
   const mediaName = useMemo(() => {
     const screen = view.screen;
+    if (screen.kind !== 'blank' && screen.style.video) {
+      const loop = screen.style.video;
+      return media.find((m) => m.file === loop)?.name ?? 'Loop';
+    }
     const image = screen.kind === 'blank' ? null : screen.style.image;
     if (image) return media.find((m) => m.file === image)?.name ?? 'Picture';
     if (screen.kind === 'blank') return 'None (black)';

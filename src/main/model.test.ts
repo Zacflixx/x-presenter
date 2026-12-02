@@ -359,9 +359,9 @@ describe('AppModel: countdown, clock and messages', () => {
 
   it('keeps a media library and removes entries', () => {
     const { model } = makeModel();
-    model.addMedia({ file: 'abc-1.png', name: 'Valley dusk', maxLuminance: 0.4 });
-    model.addMedia({ file: 'abc-1.png', name: 'Duplicate', maxLuminance: 0.4 });
-    expect(model.appSettings().media).toEqual([{ file: 'abc-1.png', name: 'Valley dusk', maxLuminance: 0.4 }]);
+    model.addMedia({ kind: 'image', file: 'abc-1.png', name: 'Valley dusk', maxLuminance: 0.4 });
+    model.addMedia({ kind: 'image', file: 'abc-1.png', name: 'Duplicate', maxLuminance: 0.4 });
+    expect(model.appSettings().media).toEqual([{ kind: 'image', file: 'abc-1.png', name: 'Valley dusk', maxLuminance: 0.4 }]);
     model.dispatch({ type: 'media/remove', file: 'abc-1.png' });
     expect(model.appSettings().media).toEqual([]);
   });
@@ -502,6 +502,43 @@ describe('AppModel: undo and redo', () => {
   });
 });
 
+describe('AppModel: video loops', () => {
+  it('accepts a loop as the default background, keeps it in the bin, and refuses bad file names', () => {
+    const { model } = makeModel();
+    model.addMedia({ kind: 'video', file: 'abc-1.webm', poster: 'abc-1-poster.jpg', name: 'Loop one', maxLuminance: 0.3 });
+    expect(model.appSettings().media).toEqual([{ kind: 'video', file: 'abc-1.webm', poster: 'abc-1-poster.jpg', name: 'Loop one', maxLuminance: 0.3 }]);
+
+    model.dispatch({ type: 'settings/background', background: { kind: 'video', file: 'abc-1.webm', poster: 'abc-1-poster.jpg', maxLuminance: 0.3 } });
+    expect(model.appSettings().defaultBackground).toMatchObject({ kind: 'video', file: 'abc-1.webm' });
+    expect(model.projectorView()).toMatchObject({ style: { video: 'abc-1.webm', image: 'abc-1-poster.jpg' } });
+
+    const before = model.appSettings().defaultBackground;
+    model.dispatch({ type: 'settings/background', background: { kind: 'video', file: '../../evil.webm', poster: null, maxLuminance: 0.3 } });
+    model.dispatch({ type: 'settings/background', background: { kind: 'video', file: 'abc-1.png', poster: null, maxLuminance: 0.3 } });
+    model.dispatch({ type: 'settings/background', background: { kind: 'video', file: 'abc-1.webm', poster: '../p.jpg', maxLuminance: 0.3 } });
+    expect(model.appSettings().defaultBackground).toEqual(before);
+
+    // A video can never be the welcome slide picture.
+    model.dispatch({ type: 'settings/welcome', welcome: { text: 'Hi', image: 'abc-1.webm' } });
+    expect(model.appSettings().welcome.image).toBeNull();
+  });
+
+  it('keeps loops across a restart, and treats older media entries as pictures', () => {
+    const store = new MemoryPersistence();
+    const first = makeModel(store).model;
+    first.addMedia({ kind: 'video', file: 'v-1.mp4', name: 'No poster', maxLuminance: 0.2 });
+    first.dispatch({ type: 'settings/background', background: { kind: 'video', file: 'v-1.mp4', poster: null, maxLuminance: 0.2 } });
+    const again = makeModel(store).model;
+    expect(again.appSettings().media[0]).toMatchObject({ kind: 'video', file: 'v-1.mp4' });
+    expect(again.appSettings().defaultBackground).toMatchObject({ kind: 'video', poster: null });
+
+    const migrated = parseStoredData(
+      { songs: [], services: [], settings: { media: [{ file: 'old-1.png', name: 'Old', maxLuminance: 0.4 }, { file: 'bad.exe', name: 'x', maxLuminance: 0.4 }] } },
+      loadDeps
+    );
+    expect(migrated?.settings.media).toEqual([{ kind: 'image', file: 'old-1.png', name: 'Old', maxLuminance: 0.4 }]);
+  });
+});
 describe('persistence', () => {
   it('drops malformed entries instead of crashing', () => {
     const data = parseStoredData(

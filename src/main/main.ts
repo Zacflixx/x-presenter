@@ -1,19 +1,21 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import { networkInterfaces } from 'node:os';
 import { basename, extname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, screen, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, protocol, screen, session } from 'electron';
 import type { Display } from 'electron';
 import { CHANNELS } from '../core/ipc';
 import type { AppAction, MenuCommand, OutputName } from '../core/ipc';
 import { convertSongFile } from '../core/importers';
+import { isMediaName, VIDEO_EXTENSIONS } from '../core/media';
 import type { PresenterCommand } from '../core/presenter';
 import { buildRemoteUrl, pickLanAddress } from '../core/remote';
 import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, MediaRef, RemoteInfo } from '../core/types';
 import { findPassage } from './bible';
-import { importImage, MEDIA_EXTENSIONS } from './media';
+import { importImage, importVideo, MEDIA_EXTENSIONS } from './media';
 import { buildMenu } from './menu';
 import { AppModel } from './model';
 import { lockDown, OutputWindow } from './outputWindow';
@@ -28,7 +30,7 @@ const ICON_PATH = join(__dirname, '..', '..', '..', 'build', 'icon.png');
 // Pictures are served to the windows through our own address, so they can be shown without
 // giving the pages access to the file system. This must be registered before the app is ready.
 protocol.registerSchemesAsPrivileged([
-  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
 ]);
 
 // British English for built-in controls such as the date picker (day first).
@@ -256,6 +258,23 @@ async function pickImage(): Promise<MediaRef | null> {
   }
 }
 
+async function pickVideo(): Promise<MediaRef | null> {
+  const paths = await chooseFiles(
+    pickerOptions('Choose a looping video', ['openFile'], [{ name: 'Videos (MP4 or WebM)', extensions: [...VIDEO_EXTENSIONS] }])
+  );
+  const path = paths[0];
+  if (!path) return null;
+  try {
+    const ref = await importVideo(path, mediaDir);
+    model.addMedia(ref);
+    return ref;
+  } catch (error) {
+    notice = error instanceof Error ? error.message : 'That video could not be used.';
+    pushAll();
+    return null;
+  }
+}
+
 function outputOf(name: OutputName): OutputWindow {
   return name === 'projector' ? projector : stage;
 }
@@ -268,6 +287,7 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.getItem, (_e, id: unknown) => (typeof id === 'string' ? model.getItem(id) : null));
   ipcMain.handle(CHANNELS.importFiles, () => importFiles());
   ipcMain.handle(CHANNELS.pickImage, () => pickImage());
+  ipcMain.handle(CHANNELS.pickVideo, () => pickVideo());
   ipcMain.handle(CHANNELS.bibleLookup, (_e, reference: unknown) =>
     typeof reference === 'string' && reference.length <= 100 ? findPassage(reference) : { ok: false, error: 'Type a reference, for example John 3:16.' }
   );
@@ -288,18 +308,56 @@ function registerIpc(): void {
   });
 }
 
+const CONTENT_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  mp4: 'video/mp4',
+  webm: 'video/webm'
+};
+
+/**
+ * Serves files from the media folder. Videos need "Range" support (the player asks for pieces of the
+ * file so it can loop and seek), so the file is streamed in the pieces that were asked for.
+ */
 function registerMedia(): void {
   protocol.handle(MEDIA_SCHEME, async (request) => {
     const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
-    if (!/^[a-z0-9-]+\.(png|jpg)$/.test(name)) return new Response('Not found', { status: 404 });
+    if (!isMediaName(name)) return new Response('Not found', { status: 404 });
+    const path = join(mediaDir, name);
     try {
-      return await net.fetch(pathToFileURL(join(mediaDir, name)).toString());
+      const size = (await stat(path)).size;
+      const type = CONTENT_TYPES[extname(name).slice(1)] ?? 'application/octet-stream';
+      const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '');
+      let start = 0;
+      let end = size - 1;
+      let status = 200;
+      if (range && size > 0) {
+        const first = range[1] ?? '';
+        const last = range[2] ?? '';
+        if (first === '' && last !== '') {
+          start = Math.max(0, size - Number(last)); // the last N bytes
+        } else {
+          start = first === '' ? 0 : Number(first);
+          end = last === '' ? size - 1 : Math.min(Number(last), size - 1);
+        }
+        if (start > end || start >= size) {
+          return new Response('Range not satisfiable', { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+        }
+        status = 206;
+      }
+      const headers: Record<string, string> = {
+        'Content-Type': type,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(size === 0 ? 0 : end - start + 1)
+      };
+      if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+      const body = size === 0 ? null : (Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream);
+      return new Response(body, { status, headers });
     } catch {
       return new Response('Not found', { status: 404 });
     }
   });
 }
-
 async function startRemote(): Promise<void> {
   const settings = model.getSettings();
   const server = new RemoteServer({

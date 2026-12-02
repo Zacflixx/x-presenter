@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFil
 import { dirname } from 'node:path';
 import { DEFAULT_WELCOME } from '../core/decks';
 import type { Cursor } from '../core/presenter';
+import { isMediaName, isVideoName } from '../core/media';
 import { cleanTitle, isIsoDate, newService, START_CURSOR } from '../core/services';
 import type { ServiceRecord } from '../core/services';
 import { DEFAULT_BACKGROUND, isHexColor } from '../core/style';
@@ -76,6 +77,8 @@ function isNum(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+const isPicture = (name: string): boolean => isMediaName(name) && !isVideoName(name);
+
 function parseBackground(raw: unknown): Background | null {
   if (!isRecord(raw)) return null;
   if (raw.kind === 'color' && typeof raw.color === 'string' && isHexColor(raw.color)) {
@@ -91,13 +94,12 @@ function parseBackground(raw: unknown): Background | null {
   ) {
     return { kind: 'gradient', from: raw.from, to: raw.to, angle: raw.angle };
   }
-  if (
-    raw.kind === 'image' &&
-    typeof raw.file === 'string' &&
-    /^[a-z0-9-]+\.(png|jpg)$/.test(raw.file) &&
-    isNum(raw.maxLuminance)
-  ) {
+  if (raw.kind === 'image' && typeof raw.file === 'string' && isPicture(raw.file) && isNum(raw.maxLuminance)) {
     return { kind: 'image', file: raw.file, maxLuminance: Math.min(1, Math.max(0, raw.maxLuminance)) };
+  }
+  if (raw.kind === 'video' && typeof raw.file === 'string' && isMediaName(raw.file) && isVideoName(raw.file) && isNum(raw.maxLuminance)) {
+    const poster = typeof raw.poster === 'string' && isPicture(raw.poster) ? raw.poster : null;
+    return { kind: 'video', file: raw.file, poster, maxLuminance: Math.min(1, Math.max(0, raw.maxLuminance)) };
   }
   return null;
 }
@@ -190,8 +192,10 @@ function parseMedia(raw: unknown): MediaEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: MediaEntry[] = [];
   for (const m of raw as unknown[]) {
-    if (isRecord(m) && typeof m.file === 'string' && /^[a-z0-9-]+\.(png|jpg)$/.test(m.file) && isNum(m.maxLuminance)) {
-      out.push({ file: m.file, name: typeof m.name === 'string' ? m.name.slice(0, 60) : 'Picture', maxLuminance: Math.min(1, Math.max(0, m.maxLuminance)) });
+    if (isRecord(m) && typeof m.file === 'string' && isMediaName(m.file) && isNum(m.maxLuminance)) {
+      const kind = isVideoName(m.file) ? 'video' : 'image';
+      const poster = kind === 'video' && typeof m.poster === 'string' && isPicture(m.poster) ? { poster: m.poster } : {};
+      out.push({ kind, file: m.file, ...poster, name: typeof m.name === 'string' ? m.name.slice(0, 60) : kind === 'video' ? 'Loop' : 'Picture', maxLuminance: Math.min(1, Math.max(0, m.maxLuminance)) });
     }
   }
   return out.slice(0, 200);
@@ -200,7 +204,7 @@ function parseMedia(raw: unknown): MediaEntry[] {
 function parseWelcome(raw: unknown): Welcome {
   if (!isRecord(raw)) return DEFAULT_WELCOME;
   const text = typeof raw.text === 'string' ? raw.text.slice(0, 400) : DEFAULT_WELCOME.text;
-  const image = typeof raw.image === 'string' && /^[a-z0-9-]+\.(png|jpg)$/.test(raw.image) ? raw.image : null;
+  const image = typeof raw.image === 'string' && isPicture(raw.image) ? raw.image : null;
   return { text, image };
 }
 

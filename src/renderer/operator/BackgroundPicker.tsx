@@ -13,7 +13,7 @@ interface BackgroundPickerProps {
   readonly inheritedFrom: Background;
 }
 
-type Mode = 'inherit' | 'color' | 'gradient' | 'image';
+type Mode = 'inherit' | 'color' | 'gradient' | 'image' | 'video';
 
 const SAMPLE: Omit<LyricsView, 'style'> = {
   songTitle: 'Sample',
@@ -50,7 +50,13 @@ export function BackgroundPicker({ value, onChange, inheritLabel, inheritedFrom 
     if (next === 'inherit') onChange(null);
     else if (next === 'color') onChange({ kind: 'color', color: '#14234a' });
     else if (next === 'gradient') onChange(DEFAULT_BACKGROUND);
+    else if (next === 'video') void pickVideo();
     else void pickImage();
+  };
+
+  const pickVideo = async (): Promise<void> => {
+    const ref = await window.xp.pickVideo();
+    if (ref) onChange({ kind: 'video', file: ref.file, poster: ref.poster ?? null, maxLuminance: ref.maxLuminance });
   };
 
   const pickImage = async (): Promise<void> => {
@@ -62,7 +68,8 @@ export function BackgroundPicker({ value, onChange, inheritLabel, inheritedFrom 
     ...(inheritLabel === null ? [] : [{ id: 'inherit' as const, label: inheritLabel }]),
     { id: 'color', label: 'Solid colour' },
     { id: 'gradient', label: 'Gradient' },
-    { id: 'image', label: 'Picture' }
+    { id: 'image', label: 'Picture' },
+    { id: 'video', label: 'Loop (video)' }
   ];
 
   return (
@@ -118,6 +125,15 @@ export function BackgroundPicker({ value, onChange, inheritLabel, inheritedFrom 
             Choose a different picture
           </button>
           <span className="muted2">Picture saved inside the app.</span>
+        </div>
+      ) : null}
+
+      {value?.kind === 'video' ? (
+        <div className="row">
+          <button type="button" onClick={() => void pickVideo()}>
+            Choose a different video
+          </button>
+          <span className="muted2">The preview shows one frame. The video plays on the projector and repeats.</span>
         </div>
       ) : null}
 

@@ -28,7 +28,8 @@ export function splitProse(text: string, max: number = DEFAULT_MAX_CHARS): strin
   for (const paragraph of text.replace(/\r/g, '').split(/\n\s*\n/)) {
     const flat = paragraph.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
     if (flat === '') continue;
-    const sentences = flat.match(/[^.!?;]+[.!?;]+["')\]’”]*\s*|[^.!?;]+$/g) ?? [flat];
+    // A sentence ends at ". ", "! ", "? " or "; " (with any closing quote). Nothing is added or removed, so "e.g." stays as written.
+    const sentences = flat.split(/(?<=[.!?;]["')\]’”]*)\s+/);
     let current = '';
     for (const raw of sentences) {
       const sentence = raw.trim();
