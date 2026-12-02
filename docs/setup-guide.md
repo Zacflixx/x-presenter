@@ -71,6 +71,7 @@ Dragging, duplicating or removing slides in a service gives that song its own or
 - **Space** or the arrow keys move on and back. **B** blank, **L** logo, **C** clear. **F12** lists every shortcut.
 - **Phone remote:** click the phone chip and scan the QR code on the same Wi-Fi. If Windows asks about the firewall, allow **private networks**.
 - **Web display (another screen by link):** the Phone remote chip also shows a **Projector picture** link and a **Stage screen** link. Open one in any browser on the same Wi-Fi (a smart TV, tablet or laptop) and click once for full-screen. It copies the projector, so Blank, Logo and Clear apply. Shared screens and music stay on this PC. If the connection drops it goes black and says "Reconnecting". Keep the cable for the main projector.
+- **Stage cues:** the Stage cues section on the right sends a note, with or without a countdown, to the **stage display only**. The congregation never sees it. Type one and press **Show on stage**, choose a **Bottom strip** or **Full screen**, and add minutes for a countdown (for example a break, or time until the next song). **Save** keeps it for next time; **Show** and **Hide** start and stop a saved one. The web stage screen shows them too.
 - **Countdown and clock:** Timers & messages on the right.
 - **Share a screen or window** (a YouTube video, for example): the Share tab in the media bin. Drag a Chrome tab into its own window first.
 - **Music:** the Audio tab in the media bin. Pick the output (speakers or HDMI) there. F5 fades it out.

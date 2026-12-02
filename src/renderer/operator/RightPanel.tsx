@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AppAction } from '../../core/ipc';
-import { clockElapsedMs, clockRunning, countdownRemainingMs, countdownRunning, formatClock } from '../../core/timers';
+import type { CueMode } from '../../core/cues';
+import { clockElapsedMs, clockRunning, countdownRemainingMs, countdownRunning, formatClock, formatCountdown } from '../../core/timers';
 import type { AppSnapshot } from '../../core/types';
 import type { FitResult } from '../shared/FitText';
 import { usePersistedFlag } from '../shared/layout';
@@ -255,11 +256,127 @@ function LayersSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
   );
 }
 
+/**
+ * Cues for the band and singers: a note, with or without a countdown, shown only on the stage display, either as a
+ * strip along the bottom or over the whole screen. Type one and show it now, or save it to use again.
+ */
+function StageCuesSection({ snapshot, dispatch }: { snapshot: AppSnapshot; dispatch: (action: AppAction) => void }): React.JSX.Element {
+  const { stageCues, } = snapshot.settings;
+  const showing = snapshot.stageCue;
+  const [text, setText] = useState('');
+  const [mode, setMode] = useState<CueMode>('bottom');
+  const [minutes, setMinutes] = useState('');
+  const [editId, setEditId] = useState<string | null>(null);
+  const mins = minutes.trim() === '' ? null : Math.max(1, Math.round(Number(minutes)) || 1);
+  const ready = text.trim() !== '' || mins !== null;
+  const clear = (): void => {
+    setText('');
+    setMinutes('');
+    setEditId(null);
+  };
+
+  return (
+    <Section id="cues" title="STAGE CUES" label="Stage cues">
+      {showing ? (
+        <div className="cue-now" role="status">
+          <span className="live-dot" aria-hidden="true" />
+          <span className="grow">
+            On stage ({showing.mode === 'full' ? 'full screen' : 'bottom'}): <strong>{showing.text || 'Countdown'}</strong>
+            {showing.remainingMs !== null ? ` · ${formatCountdown(showing.remainingMs / 1000)}` : ''}
+          </span>
+          <button type="button" className="sm on" onClick={() => dispatch({ type: 'stagecue/show', id: null })}>
+            Hide
+          </button>
+        </div>
+      ) : null}
+      <form
+        className="cue-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) dispatch({ type: 'stagecue/now', text, mode, minutes: mins });
+        }}
+      >
+        <input type="text" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder="Note for the band, for example Repeat the chorus" aria-label="Cue text" />
+        <div className="cue-row">
+          <select value={mode} onChange={(e) => setMode(e.target.value as CueMode)} aria-label="Where on the stage display">
+            <option value="bottom">Bottom strip</option>
+            <option value="full">Full screen</option>
+          </select>
+          <input type="number" min={1} max={600} className="mini-input" value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="min" aria-label="Countdown in minutes (optional)" />
+          <span className="muted2">countdown</span>
+        </div>
+        <div className="cue-row">
+          <button type="submit" className="sm primary" disabled={!ready}>
+            Show on stage
+          </button>
+          <button
+            type="button"
+            className="sm"
+            disabled={!ready}
+            onClick={() => {
+              dispatch({ type: 'stagecue/save', cue: { id: editId ?? '', text, mode, minutes: mins } });
+              clear();
+            }}
+          >
+            {editId ? 'Save changes' : 'Save'}
+          </button>
+          {editId || text !== '' || minutes !== '' ? (
+            <button type="button" className="sm ghost" onClick={clear}>
+              Clear
+            </button>
+          ) : null}
+        </div>
+        <p className="muted2">Only the band and singers see cues, on the stage display. The congregation never does.</p>
+      </form>
+      <ul className="prows">
+        {stageCues.length === 0 ? <li className="prow muted2">No saved cues yet.</li> : null}
+        {stageCues.map((c) => {
+          const active = showing?.id === c.id;
+          return (
+            <li key={c.id} className="prow">
+              <Icon name="bell" size={14} />
+              <span className="grow">
+                {c.text || 'Countdown'}
+                <span className="muted2">
+                  {' '}
+                  · {c.mode === 'full' ? 'full screen' : 'bottom'}
+                  {c.minutes !== null ? ` · ${c.minutes} min` : ''}
+                </span>
+              </span>
+              <button type="button" className={active ? 'sm on' : 'sm'} aria-pressed={active} onClick={() => dispatch({ type: 'stagecue/show', id: active ? null : c.id })}>
+                {active ? 'Hide' : 'Show'}
+              </button>
+              <button
+                type="button"
+                className="mini"
+                aria-label={`Edit the cue ${c.text || 'countdown'}`}
+                title="Edit"
+                onClick={() => {
+                  setText(c.text);
+                  setMode(c.mode);
+                  setMinutes(c.minutes === null ? '' : String(c.minutes));
+                  setEditId(c.id);
+                }}
+              >
+                <Icon name="edit" size={13} />
+              </button>
+              <button type="button" className="mini" aria-label={`Delete the cue ${c.text || 'countdown'}`} title="Delete" onClick={() => dispatch({ type: 'stagecue/delete', id: c.id })}>
+                <Icon name="x" size={13} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}
+
 export function RightPanel(props: RightPanelProps): React.JSX.Element {
   return (
     <aside className="right" aria-label="Output and timers">
       <OutputSection snapshot={props.snapshot} />
       <StageSection snapshot={props.snapshot} />
+      <StageCuesSection snapshot={props.snapshot} dispatch={props.dispatch} />
       <TimersSection {...props} />
       <LayersSection snapshot={props.snapshot} />
     </aside>

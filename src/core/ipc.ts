@@ -1,4 +1,5 @@
 import type { PassageResult } from './bible';
+import type { CueMode } from './cues';
 import type { ReportRow } from './licence';
 import type { PresenterCommand } from './presenter';
 import type { FeedResult, XaltService, XaltSong } from './xalt';
@@ -107,6 +108,13 @@ export type AppAction =
   | { readonly type: 'settings/chords'; readonly show: boolean }
   /** Show a small credit line (writer, copyright, CCLI number) on the first slide of each song. */
   | { readonly type: 'settings/credit'; readonly show: boolean }
+  /** Save a cue for the stage display (an empty id makes a new one), or delete one. */
+  | { readonly type: 'stagecue/save'; readonly cue: { readonly id: string; readonly text: string; readonly mode: CueMode; readonly minutes: number | null } }
+  | { readonly type: 'stagecue/delete'; readonly id: string }
+  /** Show a saved cue on the stage display, or hide the one showing (null). */
+  | { readonly type: 'stagecue/show'; readonly id: string | null }
+  /** Show a cue straight away without saving it. */
+  | { readonly type: 'stagecue/now'; readonly text: string; readonly mode: CueMode; readonly minutes: number | null }
   /** Switch the CCLI and licence tools on or off for this church. */
   | { readonly type: 'settings/licence'; readonly on: boolean }
   | { readonly type: 'setlist/add'; readonly songId: string }

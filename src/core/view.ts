@@ -1,4 +1,5 @@
 import { DEFAULT_WELCOME, welcomeLines } from './decks';
+import type { StageCueView } from './cues';
 import { creditLine } from './licence';
 import { shortLabel } from './labels';
 import { formatCountdown } from './timers';
@@ -289,8 +290,9 @@ export function buildOperatorView(
 }
 
 /** What the band and singers see: the current slide big, and what comes next. */
-export function buildStageView(view: OperatorView, clock: ClockState, showChords = false): StageView {
+export function buildStageView(view: OperatorView, clock: ClockState, showChords = false, cue: StageCueView | null = null): StageView {
   return {
+    cue,
     clock,
     mode: view.mode,
     songTitle: view.current?.songTitle ?? null,

@@ -5,6 +5,9 @@ import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
 import { hear as hearSpeech, START_FOLLOW } from '../core/follow';
+import { cleanCue, cueNeedsRedraw, cueView, MAX_CUES, startCue } from '../core/cues';
+import type { ActiveCue } from '../core/cues';
+import { DEFAULT_CUES } from '../core/cues';
 import { addUsage, buildReport, isDay } from '../core/licence';
 import type { ReportRow } from '../core/licence';
 import type { FollowState } from '../core/follow';
@@ -44,6 +47,7 @@ import type {
   AudioState,
   AudioStatus,
   FollowInfo,
+  StageCueState,
   FollowPhase,
   FollowStatus,
   Background,
@@ -93,6 +97,7 @@ export interface ModelDeps {
 export interface ModelSnapshot {
   readonly follow: FollowInfo;
   readonly audio: AudioState | null;
+  readonly stageCue: StageCueState | null;
   readonly activePropId: string | null;
   readonly share: ShareState | null;
   readonly timers: ServiceTimers;
@@ -170,6 +175,8 @@ export class AppModel {
   /** Follow along. Not saved: the microphone never starts by itself after a restart. */
   private followInfo: FollowInfo = { phase: 'off', message: null };
   private followState: FollowState = START_FOLLOW;
+  /** The cue on the stage display, if any. Not saved: a cue never comes back by itself after a restart. */
+  private activeCue: ActiveCue | null = null;
   /** The prop on screen, if any. Not saved. */
   private activePropId: string | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -212,6 +219,7 @@ export class AppModel {
         props: SAMPLE_PROPS,
         audioDevice: null,
         xaltLink: null,
+        stageCues: DEFAULT_CUES,
         showCredit: false,
         licenceTools: true,
         usage: []
@@ -289,7 +297,8 @@ export class AppModel {
       audioDevice: this.settings.audioDevice,
       xaltLink: this.settings.xaltLink === null ? null : maskLink(this.settings.xaltLink),
       showCredit: this.settings.showCredit,
-      licenceTools: this.settings.licenceTools
+      licenceTools: this.settings.licenceTools,
+      stageCues: this.settings.stageCues
     };
   }
 
@@ -305,6 +314,7 @@ export class AppModel {
     return {
       follow: this.followInfo,
       audio: this.audio,
+      stageCue: this.activeCue ? { id: this.activeCue.id, ...(cueView(this.activeCue, this.nowMs()) ?? { text: '', mode: 'bottom' as const, remainingMs: null }) } : null,
       activePropId: this.activePropId,
       share: this.share,
       timers: this.current().timers,
@@ -381,7 +391,7 @@ export class AppModel {
   }
 
   stageView(): StageView {
-    return buildStageView(this.operatorView(), this.current().timers.clock, this.settings.showChords);
+    return buildStageView(this.operatorView(), this.current().timers.clock, this.settings.showChords, cueView(this.activeCue, this.nowMs()));
   }
 
   getEditable(id: string): EditableSong | null {
@@ -410,8 +420,9 @@ export class AppModel {
       this.saveNow();
       return true;
     }
-    return this.items().some(
-      (i) => i.kind === 'countdown' && (timers.countdowns[i.id]?.endsAt ?? null) !== null
+    return (
+      cueNeedsRedraw(this.activeCue, now) ||
+      this.items().some((i) => i.kind === 'countdown' && (timers.countdowns[i.id]?.endsAt ?? null) !== null)
     );
   }
 
@@ -599,6 +610,41 @@ export class AppModel {
         this.settings = { ...this.settings, showChords: action.show };
         this.saveNow();
         break;
+      case 'stagecue/save': {
+        const existing = action.cue.id !== '' && this.settings.stageCues.some((c) => c.id === action.cue.id);
+        const id = existing ? action.cue.id : this.deps.newId();
+        const clean = cleanCue(action.cue, id);
+        if (!clean) {
+          problem = 'A cue needs some words or a countdown.';
+          break;
+        }
+        if (!existing && this.settings.stageCues.length >= MAX_CUES) {
+          problem = 'There are too many cues. Delete one first.';
+          break;
+        }
+        this.settings = { ...this.settings, stageCues: existing ? this.settings.stageCues.map((c) => (c.id === id ? clean : c)) : [...this.settings.stageCues, clean] };
+        this.saveNow();
+        break;
+      }
+      case 'stagecue/delete':
+        this.settings = { ...this.settings, stageCues: this.settings.stageCues.filter((c) => c.id !== action.id) };
+        if (this.activeCue?.id === action.id) this.activeCue = null;
+        this.saveNow();
+        break;
+      case 'stagecue/show': {
+        const cue = action.id === null ? undefined : this.settings.stageCues.find((c) => c.id === action.id);
+        this.activeCue = cue ? startCue(cue, this.nowMs()) : null;
+        break;
+      }
+      case 'stagecue/now': {
+        const clean = cleanCue(action, '');
+        if (!clean) {
+          problem = 'A cue needs some words or a countdown.';
+          break;
+        }
+        this.activeCue = startCue({ id: null, text: clean.text, mode: clean.mode, minutes: clean.minutes }, this.nowMs());
+        break;
+      }
       case 'settings/credit':
         this.settings = { ...this.settings, showCredit: action.show === true };
         this.saveNow();

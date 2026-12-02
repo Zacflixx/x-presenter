@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { clockElapsedMs, formatClock } from '../../core/timers';
+import type { StageCueView } from '../../core/cues';
+import { clockElapsedMs, formatClock, formatCountdown } from '../../core/timers';
 import type { StageView } from '../../core/types';
 import { ChordLines, chordKey } from '../shared/ChordLines';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
@@ -16,7 +17,8 @@ const EMPTY: StageView = {
   chords: null,
   nextLabel: null,
   nextLines: [],
-  nextChords: null
+  nextChords: null,
+  cue: null
 };
 
 const MODE_NOTE: Record<StageView['mode'], string | null> = {
@@ -34,6 +36,28 @@ function useNow(): number {
     return () => window.clearInterval(id);
   }, []);
   return now;
+}
+
+/**
+ * A note for the band and singers (never on the projector). Either a strip along the bottom, or the whole screen.
+ * A countdown, if it has one, is shown large. It does not flash: it just stays on screen until it is hidden.
+ */
+function CueLayer({ cue }: { cue: StageCueView }): React.JSX.Element {
+  const clock = cue.remainingMs === null ? null : formatCountdown(cue.remainingMs / 1000);
+  if (cue.mode === 'full') {
+    return (
+      <div className="sd-cue-full" role="alert">
+        {cue.text ? <div className="sd-cue-text">{cue.text}</div> : null}
+        {clock ? <div className="sd-cue-clock" aria-label={`Time left ${clock}`}>{clock}</div> : null}
+      </div>
+    );
+  }
+  return (
+    <div className="sd-cue-bar" role="status">
+      <span>{cue.text}</span>
+      {clock ? <span className="sd-cue-bar-clock" aria-label={`Time left ${clock}`}>{clock}</span> : null}
+    </div>
+  );
 }
 
 /** For the band and singers: the current slide very large, what comes next, and the clocks. */
@@ -58,7 +82,8 @@ function StageApp(): React.JSX.Element {
   const elapsed = formatClock(clockElapsedMs(view.clock, now) / 1000);
   const planned = formatClock(view.clock.plannedMin * 60);
   return (
-    <div className="stage-display">
+    <div className={view.cue?.mode === 'bottom' ? 'stage-display has-cue-bar' : 'stage-display'}>
+      {view.cue ? <CueLayer cue={view.cue} /> : null}
       <header className="sd-head">
         <span>{view.sectionLabel ? `${view.sectionLabel} · ${view.songTitle ?? ''}` : 'X-Presenter'}</span>
         {note ? <span className="sd-note">{note}</span> : null}

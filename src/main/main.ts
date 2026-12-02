@@ -110,6 +110,7 @@ function snapshot(): AppSnapshot {
     xaltConnect: xaltConnect?.status() ?? NOT_CONNECTED,
     follow: parts.follow,
     audio: parts.audio,
+    stageCue: parts.stageCue,
     activePropId: parts.activePropId,
     share: parts.share,
     timers: parts.timers,

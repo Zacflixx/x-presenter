@@ -43,6 +43,7 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] File, Appearance: untick My church uses CCLI. Save. The Licence report menu item is gone and the song editor has no CCLI or copyright boxes. Tick it again: they return.
 
 ## Timers and messages
+- [ ] Stage cues: show a bottom cue, then a full-screen cue with minutes. They appear on the stage display only, never on the projector. The countdown counts down and Hide removes it. A saved cue is still there after a restart.
 - [ ] A Countdown item runs on the projector.
 - [ ] A quick message shows along the bottom and hides again.
 

@@ -1,4 +1,5 @@
 // Shared types. Pure TypeScript: no Electron or React imports anywhere in src/core.
+import type { CueMode, StageCue, StageCueView } from './cues';
 import type { XaltConnectInfo } from './xaltApi';
 
 export type SectionKind =
@@ -435,6 +436,8 @@ export interface StageView {
   readonly nextLabel: string | null;
   readonly nextLines: readonly string[];
   readonly nextChords: readonly (readonly ChordMark[])[] | null;
+  /** A cue for the band and singers (a note, with or without a countdown), or null. Never shown to the congregation. */
+  readonly cue?: StageCueView | null;
 }
 
 export interface SongSummary {
@@ -497,13 +500,25 @@ export interface AppSettings {
   readonly audioDevice: AudioDevice | null;
   /** The Xalt link with its secret part hidden, or null when no link is saved. The real link never leaves the main process. */
   readonly xaltLink: string | null;
+  /** Saved cues for the stage display. */
+  readonly stageCues: readonly StageCue[];
   /** Show a small credit line on the first slide of each song. */
   readonly showCredit: boolean;
   /** The church uses CCLI (or another song licence): shows the licence report, the CCLI and copyright boxes and the credit line. */
   readonly licenceTools: boolean;
 }
 
+/** The cue on the stage display now, with the time left if it has a countdown. */
+export interface StageCueState {
+  /** The saved cue it came from, or null for one shown without saving. */
+  readonly id: string | null;
+  readonly text: string;
+  readonly mode: CueMode;
+  readonly remainingMs: number | null;
+}
+
 export interface AppSnapshot {
+  readonly stageCue: StageCueState | null;
   /** Whether this computer is signed in to Xalt, and the code to show while it is signing in. */
   readonly xaltConnect: XaltConnectInfo;
   readonly follow: FollowInfo;

@@ -345,6 +345,16 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 .sd-next { min-height: 0; border-top: 2px solid rgba(255, 255, 255, 0.25); padding-top: 1.5vh; display: flex; flex-direction: column; color: var(--gold); }
 .sd-next-label { font-size: 2.4vh; letter-spacing: 0.12em; font-weight: 700; }
 .sd-next-text { flex: 1; min-height: 0; color: #ececef; }
+.stage-display.has-cue-bar { padding-bottom: 13vh; }
+.sd-cue-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 3vw; padding: 1.8vh 3vw; background: #f0b429; color: #0e1118; font-size: 5.2vh; font-weight: 700; line-height: 1.15; }
+.sd-cue-bar-clock { font-variant-numeric: tabular-nums; font-size: 6vh; white-space: nowrap; }
+.sd-cue-full { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; padding: 4vh 5vw; background: #08080a; color: #fff; text-align: center; }
+.sd-cue-text { font-size: 12vh; font-weight: 700; line-height: 1.15; text-wrap: balance; }
+.sd-cue-clock { font-size: 26vh; font-weight: 700; color: #f0b429; font-variant-numeric: tabular-nums; line-height: 1; }
+.cue-form { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; }
+.cue-form input[type="text"] { width: 100%; }
+.cue-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cue-now { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: rgba(240, 180, 41, 0.12); border-top: 1px solid rgba(240, 180, 41, 0.4); border-bottom: 1px solid rgba(240, 180, 41, 0.4); }
 .sd-empty { margin: auto; color: #9a9aa4; font-size: 4vh; text-align: center; }
 
 /* ---------- right-click menus ---------- */
