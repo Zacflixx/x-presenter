@@ -32,6 +32,7 @@ export const CHANNELS = {
   pickVideo: 'xp:pick-video',
   openOutput: 'xp:open-output',
   closeOutput: 'xp:close-output',
+  setOutputFullscreen: 'xp:set-output-fullscreen',
   getProjectorView: 'xp:get-projector-view',
   projectorView: 'xp:projector-view',
   getStageView: 'xp:get-stage-view',
@@ -128,6 +129,11 @@ export type AppAction =
   /** Drag and drop of slides within a song, for this service only. Positions are in the arranged order. */
   | { readonly type: 'item/slideMove'; readonly itemId: string; readonly from: number; readonly to: number }
   | { readonly type: 'item/slideReset'; readonly itemId: string }
+  /** Repeat a slide straight after itself, or leave it out, for this service only. `index` is the arranged position. */
+  | { readonly type: 'item/slideDuplicate'; readonly itemId: string; readonly index: number }
+  | { readonly type: 'item/slideRemove'; readonly itemId: string; readonly index: number }
+  /** Put a copy of a setlist item straight after it. */
+  | { readonly type: 'setlist/duplicate'; readonly itemId: string }
   | { readonly type: 'timer/clock'; readonly op: 'start' | 'pause' | 'reset' | 'planned'; readonly minutes?: number }
   | { readonly type: 'timer/countdown'; readonly itemId: string; readonly op: 'start' | 'pause' | 'reset' }
   | { readonly type: 'message/show'; readonly id: string | null }
@@ -178,6 +184,8 @@ export interface XPApi {
   pickVideo(): Promise<MediaRef | null>;
   openOutput(name: OutputName, displayId: number): void;
   closeOutput(name: OutputName): void;
+  /** Take an output window out of full-screen (to reach the desktop) or put it back. */
+  setOutputFullscreen(name: OutputName, on: boolean): void;
   getProjectorView(): Promise<SlideView>;
   onProjectorView(callback: (view: SlideView) => void): () => void;
   getStageView(): Promise<StageView>;

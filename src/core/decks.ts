@@ -118,6 +118,23 @@ export function moveInOrder(order: readonly number[] | undefined, total: number,
   return current;
 }
 
+/** Repeats the slide at `at` right after itself (for this service only). Null if `at` is not a slide. */
+export function duplicateInOrder(order: readonly number[] | undefined, total: number, at: number): number[] | null {
+  const current = validOrder(order, total) ? [...order] : Array.from({ length: total }, (_, i) => i);
+  const value = current[at];
+  if (value === undefined) return null;
+  current.splice(at + 1, 0, value);
+  return current;
+}
+
+/** Leaves one slide out of this service. The last slide cannot be removed. Null if nothing changes. */
+export function removeFromOrder(order: readonly number[] | undefined, total: number, at: number): number[] | null {
+  const current = validOrder(order, total) ? [...order] : Array.from({ length: total }, (_, i) => i);
+  if (current.length <= 1 || at < 0 || at >= current.length) return null;
+  current.splice(at, 1);
+  return current;
+}
+
 /**
  * Builds the slides for a setlist item. Songs come from the library; notices, readings,
  * welcome, closing and countdown items are made from their own text, so they behave exactly like a song.

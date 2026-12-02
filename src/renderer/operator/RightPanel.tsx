@@ -3,6 +3,7 @@ import type { AppAction } from '../../core/ipc';
 import { clockElapsedMs, clockRunning, countdownRemainingMs, countdownRunning, formatClock } from '../../core/timers';
 import type { AppSnapshot } from '../../core/types';
 import type { FitResult } from '../shared/FitText';
+import { usePersistedFlag } from '../shared/layout';
 import { ScaledStage } from '../shared/Stage';
 import { Icon } from './Icons';
 
@@ -25,12 +26,20 @@ function useNow(): number {
 
 const MODE_TEXT = { live: 'Live', blank: 'Blank', logo: 'Logo', clear: 'Cleared', share: 'Sharing' } as const;
 
-function Head({ title, children }: { title: string; children?: React.ReactNode }): React.JSX.Element {
+/** A panel section you can fold away to make room (remembered between runs). */
+function Section({ id, title, label, extra, children }: { id: string; title: string; label: string; extra?: React.ReactNode; children: React.ReactNode }): React.JSX.Element {
+  const [open, toggle] = usePersistedFlag(`sec-${id}`, true);
   return (
-    <div className="panel-head">
-      <span>{title}</span>
-      {children}
-    </div>
+    <section aria-label={label}>
+      <div className="panel-head">
+        <button type="button" className="fold-title" aria-expanded={open} onClick={toggle} title={open ? 'Fold this section away' : 'Show this section'}>
+          <Icon name={open ? 'down' : 'right'} size={12} />
+          {title}
+        </button>
+        {extra}
+      </div>
+      {open ? children : null}
+    </section>
   );
 }
 
@@ -46,12 +55,16 @@ function OutputSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
   const showing = view.screen.kind === 'lyrics';
 
   return (
-    <section aria-label="Output">
-      <Head title="OUTPUT">
+    <Section
+      id="output"
+      title="OUTPUT"
+      label="Output"
+      extra={
         <span className="head-status">
           <span className={view.mode === 'live' ? 'live-dot' : 'live-dot off'} aria-hidden="true" /> {MODE_TEXT[view.mode]}
         </span>
-      </Head>
+      }
+    >
       <div className={`preview-box ${view.mode}`}>
         <ScaledStage view={view.screen} onFit={onFit} />
         {view.current ? (
@@ -66,7 +79,7 @@ function OutputSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
           </span>
         ) : null}
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -75,8 +88,7 @@ function StageSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Elemen
   const now = useNow();
   const time = new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return (
-    <section aria-label="Stage display">
-      <Head title="STAGE DISPLAY" />
+    <Section id="stage" title="STAGE DISPLAY" label="Stage display">
       <div className="stage-card">
         <div className="stage-row">
           <span className="stage-tag">NOW</span>
@@ -86,7 +98,7 @@ function StageSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Elemen
         <div className="stage-tag next">NEXT</div>
         <div className="stage-line">{view.next?.lines.join(' ') ?? 'End of service'}</div>
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -104,12 +116,16 @@ function TimersSection({ snapshot, dispatch, onEditMessages, onAddCountdown }: R
   const running = clockRunning(timers.clock);
 
   return (
-    <section aria-label="Timers and messages">
-      <Head title="TIMERS & MESSAGES">
+    <Section
+      id="timers"
+      title="TIMERS & MESSAGES"
+      label="Timers and messages"
+      extra={
         <button type="button" className="linkish" onClick={onEditMessages}>
           Edit messages
         </button>
-      </Head>
+      }
+    >
       <ul className="prows">
         {countdowns.length === 0 ? (
           <li className="prow">
@@ -191,7 +207,7 @@ function TimersSection({ snapshot, dispatch, onEditMessages, onAddCountdown }: R
           );
         })}
       </ul>
-    </section>
+    </Section>
   );
 }
 
@@ -212,8 +228,7 @@ function LayersSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
   }, [view.screen, media, defaultBackground]);
 
   return (
-    <section aria-label="Layers">
-      <Head title="LAYERS" />
+    <Section id="layers" title="LAYERS" label="Layers">
       <dl className="layers">
         <div>
           <dt>
@@ -236,7 +251,7 @@ function LayersSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
           <dd>{snapshot.audio?.playing ? `Music: ${snapshot.audio.name}` : snapshot.share?.audio ? `Shared sound (${Math.round(snapshot.share.volume * 100)}%)` : 'None'}</dd>
         </div>
       </dl>
-    </section>
+    </Section>
   );
 }
 

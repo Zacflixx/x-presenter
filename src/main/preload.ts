@@ -24,6 +24,7 @@ const api: XPApi = {
   pickVideo: () => ipcRenderer.invoke(CHANNELS.pickVideo) as Promise<MediaRef | null>,
   openOutput: (name: OutputName, displayId) => ipcRenderer.send(CHANNELS.openOutput, name, displayId),
   closeOutput: (name: OutputName) => ipcRenderer.send(CHANNELS.closeOutput, name),
+  setOutputFullscreen: (name: OutputName, on: boolean) => ipcRenderer.send(CHANNELS.setOutputFullscreen, name, on),
   getProjectorView: () => ipcRenderer.invoke(CHANNELS.getProjectorView) as Promise<SlideView>,
   onProjectorView: (callback) => subscribe<SlideView>(CHANNELS.projectorView, callback),
   getStageView: () => ipcRenderer.invoke(CHANNELS.getStageView) as Promise<StageView>,

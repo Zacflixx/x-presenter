@@ -1,4 +1,4 @@
-import { deckOf, moveInOrder, slideCount } from '../core/decks';
+import { deckOf, duplicateInOrder, moveInOrder, removeFromOrder, slideCount } from '../core/decks';
 import { isMediaName, isPictureName, isVideoName } from '../core/media';
 import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
@@ -19,7 +19,7 @@ import {
   todayIso
 } from '../core/services';
 import type { ServiceRecord } from '../core/services';
-import { addDraft, addSong, moveItem, moveTo, removeItem, removeSong, setCue, setOrder, updateItem } from '../core/setlist';
+import { addDraft, addSong, duplicateItem, moveItem, moveTo, removeItem, removeSong, setCue, setOrder, updateItem } from '../core/setlist';
 import { clampLines } from '../core/slides';
 import { clampVolume, DEFAULT_SHARE_VOLUME, isShareId } from '../core/share';
 import { DEFAULT_BACKGROUND } from '../core/style';
@@ -137,6 +137,9 @@ function isUndoable(action: AppAction): boolean {
     case 'item/update':
     case 'item/slideMove':
     case 'item/slideReset':
+    case 'item/slideDuplicate':
+    case 'item/slideRemove':
+    case 'setlist/duplicate':
       return true;
     default:
       return false;
@@ -475,6 +478,15 @@ export class AppModel {
       }
       case 'item/slideReset':
         this.setItems(setOrder(this.items(), action.itemId, null));
+        break;
+      case 'item/slideDuplicate':
+        problem = this.changeOrder(action.itemId, (order, total) => duplicateInOrder(order, total, action.index));
+        break;
+      case 'item/slideRemove':
+        problem = this.changeOrder(action.itemId, (order, total) => removeFromOrder(order, total, action.index));
+        break;
+      case 'setlist/duplicate':
+        this.setItems(duplicateItem(this.items(), action.itemId, this.deps.newId()));
         break;
       case 'service/title':
         this.replaceCurrent({ title: cleanTitle(action.title) });
@@ -844,12 +856,20 @@ export class AppModel {
   }
 
   private moveSlide(itemId: string, from: number, to: number): string | null {
+    return this.changeOrder(itemId, (order, total) => moveInOrder(order, total, from, to));
+  }
+
+  /** Changes the arranged slide order of a song item for this service. */
+  private changeOrder(
+    itemId: string,
+    change: (order: readonly number[] | undefined, total: number) => number[] | null
+  ): string | null {
     const item = this.items().find((i) => i.id === itemId);
-    if (!item || item.kind !== 'song') return 'Only song slides can be reordered.';
+    if (!item || item.kind !== 'song') return 'Only song slides can be rearranged.';
     const song = this.songs.get(item.songId);
     if (!song) return 'That song could not be found.';
     const total = slideCount(song);
-    const order = moveInOrder(item.order, total, from, to);
+    const order = change(item.order, total);
     if (order) {
       // Putting every slide back in its own place means there is no custom order any more.
       const original = order.length === total && order.every((value, index) => value === index);

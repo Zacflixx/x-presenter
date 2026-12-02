@@ -1,11 +1,18 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import type { AppAction } from '../../core/ipc';
 import type { OperatorView, SectionKind, SongOverview, StageStyle } from '../../core/types';
+import { useContextMenu } from '../shared/ContextMenu';
+import { usePersistedNumber } from '../shared/layout';
+import type { MenuEntry } from '../shared/ContextMenu';
 import { Backdrop, mediaUrl } from '../shared/Stage';
 
 interface SlideGridProps {
   readonly view: OperatorView;
   readonly dispatch: (action: AppAction) => void;
+  /** Edit the song or item on screen. */
+  readonly onEdit: () => void;
+  readonly onEditItem: (itemId: string) => void;
+  readonly onReflow: () => void;
 }
 
 interface ThumbProps {
@@ -19,6 +26,7 @@ interface ThumbProps {
   readonly next: boolean;
   readonly ariaLabel: string;
   readonly onClick: () => void;
+  readonly onContext: (event: React.MouseEvent) => void;
   readonly drag?: {
     readonly index: number;
     readonly dragging: boolean;
@@ -32,7 +40,7 @@ interface ThumbProps {
 }
 
 /** A slide thumbnail: the real background with the words on top, and a coloured group bar underneath. */
-function Thumb({ style, lines, image, kind, label, number, live, next, ariaLabel, onClick, drag }: ThumbProps): React.JSX.Element {
+function Thumb({ style, lines, image, kind, label, number, live, next, ariaLabel, onClick, onContext, drag }: ThumbProps): React.JSX.Element {
   const dark = style.textColor !== '#ffffff';
   const className = `thumb${live ? ' live' : ''}${next ? ' next' : ''}${drag?.dragging ? ' dragging' : ''}${drag?.over ? ' drop' : ''}`;
   return (
@@ -45,6 +53,7 @@ function Thumb({ style, lines, image, kind, label, number, live, next, ariaLabel
       aria-label={ariaLabel}
       draggable={drag !== undefined}
       onClick={onClick}
+      onContextMenu={onContext}
       onDragStart={(e) => {
         if (!drag) return;
         e.dataTransfer.effectAllowed = 'move';
@@ -126,8 +135,10 @@ function CueBar({ song, dispatch }: { song: SongOverview; dispatch: (a: AppActio
   );
 }
 
-export function SlideGrid({ view, dispatch }: SlideGridProps): React.JSX.Element {
+export function SlideGrid({ view, dispatch, onEdit, onEditItem, onReflow }: SlideGridProps): React.JSX.Element {
   const song = view.song;
+  const ctx = useContextMenu();
+  const [thumbMin, setThumbMin] = usePersistedNumber('thumb-min', 176, 110, 360);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const focusAfter = useRef<number | null>(null);
@@ -163,13 +174,46 @@ export function SlideGrid({ view, dispatch }: SlideGridProps): React.JSX.Element
     dispatch({ type: 'item/slideMove', itemId: song.itemId, from, to });
   };
 
+  const slideMenu = (index: number, sectionIndex: number, slideIndex: number, lines: readonly string[]): readonly MenuEntry[] => [
+    { label: 'Go live', hint: 'Click', onSelect: () => jump(sectionIndex, slideIndex) },
+    'separator',
+    { label: song.itemKind === 'song' ? 'Edit song...' : 'Edit item...', hint: 'Ctrl E', onSelect: onEdit },
+    ...(song.itemKind === 'song'
+      ? ([
+          { label: 'Reflow lines per slide...', onSelect: onReflow },
+          'separator',
+          { label: 'Duplicate slide', onSelect: () => dispatch({ type: 'item/slideDuplicate', itemId: song.itemId, index }) },
+          { label: 'Move earlier', hint: 'Alt ←', disabled: index === 0, onSelect: () => move(index, index - 1) },
+          { label: 'Move later', hint: 'Alt →', disabled: index >= total - 1, onSelect: () => move(index, index + 1) },
+          { label: 'Remove from this service', disabled: total <= 1, onSelect: () => dispatch({ type: 'item/slideRemove', itemId: song.itemId, index }) },
+          ...(song.customOrder ? [{ label: 'Restore song order', onSelect: () => dispatch({ type: 'item/slideReset', itemId: song.itemId }) }] : [])
+        ] as readonly MenuEntry[])
+      : []),
+    'separator',
+    { label: 'Copy words', onSelect: () => void navigator.clipboard.writeText(lines.join(String.fromCharCode(10))).catch(() => undefined) }
+  ];
+
+  const preMenu = (itemIndex: number, itemId: string, lines: readonly string[]): readonly MenuEntry[] => [
+    { label: 'Go live', hint: 'Click', onSelect: () => dispatch({ type: 'jump', itemIndex, sectionIndex: 0 }) },
+    { label: 'Edit...', onSelect: () => onEditItem(itemId) },
+    { label: 'Duplicate', onSelect: () => dispatch({ type: 'setlist/duplicate', itemId }) },
+    { label: 'Remove from the service', onSelect: () => dispatch({ type: 'setlist/remove', itemId }) },
+    'separator',
+    { label: 'Copy words', onSelect: () => void navigator.clipboard.writeText(lines.join(String.fromCharCode(10))).catch(() => undefined) }
+  ];
+
   return (
     <section className="centre" aria-label="Slides">
+      {ctx.menu}
       <div className="song-head">
         <h2 className="song-title">{song.title}</h2>
         {song.key ? <span className="keychip">Key {song.key}</span> : null}
         <span className="muted2">{song.author ?? ''}</span>
         <span className="spacer" />
+        <label className="size-pick">
+          <span className="muted2">Slide size</span>
+          <input type="range" min={110} max={360} step={10} value={thumbMin} aria-label="Slide thumbnail size" onChange={(e) => setThumbMin(Number(e.target.value))} />
+        </label>
         <div className="jump" role="group" aria-label="Jump to section">
           <span className="muted2">Jump</span>
           {song.sections.map((section, i) => (
@@ -189,7 +233,7 @@ export function SlideGrid({ view, dispatch }: SlideGridProps): React.JSX.Element
         </div>
       </div>
 
-      <div className="grid-scroll">
+      <div className="grid-scroll" style={{ '--thumb-min': `${thumbMin}px` } as React.CSSProperties}>
         {view.preService.length > 0 ? (
           <>
             <div className="group-head">
@@ -210,6 +254,7 @@ export function SlideGrid({ view, dispatch }: SlideGridProps): React.JSX.Element
                     next={false}
                     ariaLabel={`${p.title}, ${p.slideCount} slides`}
                     onClick={() => dispatch({ type: 'jump', itemIndex: p.itemIndex, sectionIndex: 0 })}
+                    onContext={(e) => ctx.open(e, preMenu(p.itemIndex, p.itemId, p.view.lines))}
                   />
                 </div>
               ))}
@@ -243,6 +288,7 @@ export function SlideGrid({ view, dispatch }: SlideGridProps): React.JSX.Element
                 next={s.next}
                 ariaLabel={`Slide ${s.index + 1}, ${s.sectionLabel}${s.current ? ', live' : s.next ? ', next' : ''}: ${s.lines[0] ?? ''}`}
                 onClick={() => jump(s.sectionIndex, s.slideIndex)}
+                onContext={(e) => ctx.open(e, slideMenu(s.index, s.sectionIndex, s.slideIndex, s.lines))}
                 {...(canReorder
                   ? {
                       drag: {

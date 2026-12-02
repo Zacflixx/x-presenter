@@ -89,7 +89,12 @@ function randomAction(rand: () => number, model: AppModel, now: { ms: number }):
     ]) };
     case 22: return { type: 'item/update', itemId: anyOr(ids.item), background, draft: rand() < 0.5 ? null : { kind: 'notice', title: 'Edited', body: 'Body' } };
     case 23: case 24: return { type: 'item/slideMove', itemId: anyOr(ids.item), from: n(30), to: n(30) };
-    case 25: return { type: 'item/slideReset', itemId: anyOr(ids.item) };
+    case 25: return pick(rand, [
+      { type: 'item/slideReset' as const, itemId: anyOr(ids.item) },
+      { type: 'item/slideDuplicate' as const, itemId: anyOr(ids.item), index: n(30) },
+      { type: 'item/slideRemove' as const, itemId: anyOr(ids.item), index: n(30) },
+      { type: 'setlist/duplicate' as const, itemId: anyOr(ids.item) }
+    ]);
     case 26: return { type: 'service/new', title: pick(rand, ['', 'Evening', 'z'.repeat(200)]), date: pick(rand, ['2026-12-20', 'bad', '2026-02-31']) };
     case 27: return { type: 'service/open', id: anyOr(ids.service) };
     case 28: return { type: 'service/rename', id: anyOr(ids.service), title: pick(rand, ['', 'Renamed']) };

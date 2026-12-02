@@ -69,6 +69,11 @@ export function OutputChip({ name, title, icon, displays, status, help, avoid = 
             </select>
           </label>
           <div className="row">
+            {status.open && !status.waitingForScreen ? (
+              <button type="button" onClick={() => window.xp.setOutputFullscreen(name, !status.fullscreen)}>
+                {status.fullscreen ? 'Exit full-screen' : 'Go full-screen'}
+              </button>
+            ) : null}
             {status.open ? (
               <button
                 type="button"
@@ -94,7 +99,9 @@ export function OutputChip({ name, title, icon, displays, status, help, avoid = 
             )}
           </div>
           <p className="muted2" role="status">
-            {status.open && status.waitingForScreen
+            {status.open && !status.fullscreen && !status.waitingForScreen
+              ? 'In a window so you can reach the desktop. Press Go full-screen to put it back on the screen.'
+              : status.open && status.waitingForScreen
               ? 'The chosen screen is not connected, so this is in a normal window. It moves back by itself when the screen returns.'
               : status.open
                 ? help.open

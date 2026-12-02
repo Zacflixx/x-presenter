@@ -45,6 +45,16 @@ export function updateItem(
   });
 }
 
+/** Puts a copy of an item (with a new id) straight after it. */
+export function duplicateItem(list: readonly SetlistItem[], itemId: string, newId: string): SetlistItem[] {
+  const at = list.findIndex((item) => item.id === itemId);
+  const original = list[at];
+  if (!original) return [...list];
+  const copy = [...list];
+  copy.splice(at + 1, 0, { ...original, id: newId });
+  return copy;
+}
+
 export function removeItem(list: readonly SetlistItem[], itemId: string): SetlistItem[] {
   return list.filter((item) => item.id !== itemId);
 }

@@ -444,6 +444,38 @@ describe('AppModel: reordering', () => {
     expect(model.operatorView().song?.customOrder).toBe(false);
   });
 
+  it('repeats or leaves out a slide for this service, and duplicates a whole item', () => {
+    const { model } = makeModel();
+    const itemId = model.operatorView().outline[0]?.itemId ?? '';
+    model.dispatch({ type: 'jump', itemIndex: 0, sectionIndex: 0 });
+    const before = model.operatorView().song?.slides.map((s) => s.short) ?? [];
+    expect(before.length).toBeGreaterThan(1);
+
+    model.dispatch({ type: 'item/slideDuplicate', itemId, index: 0 });
+    const after = model.operatorView().song?.slides.map((s) => s.short) ?? [];
+    expect(after).toEqual([before[0], ...before]);
+    expect(model.operatorView().song?.customOrder).toBe(true);
+
+    model.dispatch({ type: 'item/slideRemove', itemId, index: 0 });
+    expect(model.operatorView().song?.slides.map((s) => s.short)).toEqual(before);
+    expect(model.operatorView().song?.customOrder).toBe(false);
+
+    // Out of range does nothing, and the last slide can never be removed.
+    model.dispatch({ type: 'item/slideRemove', itemId, index: 99 });
+    expect(model.operatorView().song?.slides.length).toBe(before.length);
+    for (let i = 0; i < before.length + 3; i++) model.dispatch({ type: 'item/slideRemove', itemId, index: 0 });
+    expect(model.operatorView().song?.slides.length).toBe(1);
+
+    const count = model.operatorView().outline.length;
+    model.dispatch({ type: 'setlist/duplicate', itemId });
+    const outline = model.operatorView().outline;
+    expect(outline.length).toBe(count + 1);
+    expect(outline[1]?.title).toBe(outline[0]?.title);
+    expect(outline[1]?.itemId).not.toBe(outline[0]?.itemId);
+    model.dispatch({ type: 'history/undo' });
+    expect(model.operatorView().outline.length).toBe(count);
+  });
+
   it('refuses to reorder slides of an item that is not a song', () => {
     const { model } = makeModel();
     model.dispatch({ type: 'item/add', draft: { kind: 'notice', title: 'T', body: 'B' }, background: null });

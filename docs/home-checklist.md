@@ -18,6 +18,12 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] Reflow: 2 and 6 lines per slide change the slide count and preview.
 - [ ] Chords on: they sit above the right words on the stage display, never on the projector.
 
+## Window and menus
+- [ ] Right-click a slide, a playlist item, a song and another service: the menus make sense. Duplicate slide, Move, Remove and Restore song order work.
+- [ ] Drag the bars between the panels and the media bin. Double-click resets. Close and reopen: sizes are kept.
+- [ ] Add lots of backgrounds: the bin wraps onto more rows instead of scrolling sideways.
+- [ ] Projector full-screen: F11, Esc twice and right-click all get you out. Go full-screen puts it back.
+
 ## Look
 - [ ] Appearance: logo and welcome text show on the logo slide.
 - [ ] A picture background: words are easy to read and the dark layer is not too heavy.

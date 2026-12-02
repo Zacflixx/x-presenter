@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { BrowserWindow, powerSaveBlocker, screen } from 'electron';
+import { BrowserWindow, Menu, powerSaveBlocker, screen } from 'electron';
 import type { Display } from 'electron';
 import type { ProjectorStatus } from '../core/types';
 import type { StoredScreen } from './persistence';
@@ -55,6 +55,9 @@ export interface OutputConfig {
 export class OutputWindow {
   private win: BrowserWindow | null = null;
   private windowed = false;
+  /** The operator took it out of full-screen on purpose (to reach the desktop). It stays put until told to go back. */
+  private manual = false;
+  private lastEscape = 0;
   /** Where the window should be. Kept while the screen is unplugged so it can come back. */
   private wanted: StoredScreen | null = null;
   private closingOnPurpose = false;
@@ -72,7 +75,8 @@ export class OutputWindow {
     return {
       open: this.isOpen,
       displayId: remembered ? (findDisplay(remembered)?.id ?? remembered.id) : null,
-      waitingForScreen: this.isOpen && this.windowed
+      waitingForScreen: this.isOpen && this.windowed,
+      fullscreen: this.isOpen && !this.windowed && !this.manual
     };
   }
 
@@ -93,6 +97,7 @@ export class OutputWindow {
   /** Opens on `display`, or in a window on the main screen if `display` is null. */
   open(display: Display | null): void {
     this.destroyWindow();
+    this.manual = false;
     if (display) {
       this.wanted = toStored(display);
       this.cfg.remember(this.wanted);
@@ -123,6 +128,8 @@ export class OutputWindow {
       this.cfg.onChange();
     });
 
+    this.addExitControls(win);
+
     // If the page ever crashes or hangs, reload it at once rather than leaving the screen dead.
     win.webContents.on('render-process-gone', () => {
       if (!win.isDestroyed()) win.webContents.reload();
@@ -151,9 +158,64 @@ export class OutputWindow {
     this.cfg.onChange();
   }
 
+  /**
+   * Leaves full-screen (a normal window on the same screen, so the desktop can be reached) or goes back in.
+   * Without this a full-screen projector on a single screen could not be got out of.
+   */
+  setFullscreen(on: boolean): void {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    if (on) {
+      this.manual = false;
+      this.place(win, this.wanted ? findDisplay(this.wanted) : null);
+      return;
+    }
+    this.manual = true;
+    const target = (this.wanted ? findDisplay(this.wanted) : null) ?? screen.getDisplayMatching(win.getBounds());
+    const area = target.workArea;
+    const width = Math.min(960, area.width);
+    const height = Math.min(540, area.height);
+    win.setAlwaysOnTop(false);
+    win.setFullScreen(false);
+    win.setBounds({ x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height });
+    this.cfg.onChange();
+  }
+
+  toggleFullscreen(): void {
+    this.setFullscreen(this.manual || this.windowed);
+  }
+
+  /** Right-click menu, F11, and pressing Escape twice: three ways out of full-screen, none of them by accident. */
+  private addExitControls(win: BrowserWindow): void {
+    win.webContents.on('context-menu', () => {
+      if (win.isDestroyed()) return;
+      const full = !this.manual && !this.windowed;
+      Menu.buildFromTemplate([
+        { label: full ? 'Exit full-screen' : 'Go full-screen on the chosen screen', click: () => this.toggleFullscreen() },
+        { type: 'separator' },
+        { label: `Close ${this.cfg.title.toLowerCase()}`, click: () => this.close() }
+      ]).popup({ window: win });
+    });
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      if (input.key === 'F11') {
+        event.preventDefault();
+        this.toggleFullscreen();
+      } else if (input.key === 'Escape') {
+        const now = Date.now();
+        if (now - this.lastEscape < 1500 && !this.manual && !this.windowed) {
+          event.preventDefault();
+          this.setFullscreen(false);
+        }
+        this.lastEscape = now;
+      }
+    });
+  }
+
   /** A screen was plugged in, unplugged or changed. Move the window, never drop it. */
   onDisplaysChanged(): void {
     const win = this.win;
+    if (this.manual) return;
     if (win && !win.isDestroyed() && this.wanted) {
       const display = findDisplay(this.wanted);
       if (display) {
@@ -168,6 +230,7 @@ export class OutputWindow {
     if (win.isDestroyed()) return;
     if (display) {
       this.windowed = false;
+      this.manual = false;
       win.setTitle(this.cfg.title);
       win.setAlwaysOnTop(true, 'screen-saver');
       win.setFullScreen(false);

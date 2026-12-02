@@ -375,6 +375,9 @@ function registerIpc(): void {
     const display = screen.getAllDisplays().find((d) => d.id === displayId);
     if (display) outputOf(name).open(display);
   });
+  ipcMain.on(CHANNELS.setOutputFullscreen, (_e, name: unknown, on: unknown) => {
+    if ((name === 'projector' || name === 'stage') && typeof on === 'boolean') outputOf(name).setFullscreen(on);
+  });
   ipcMain.on(CHANNELS.closeOutput, (_e, name: unknown) => {
     if (name === 'projector' || name === 'stage') outputOf(name).close();
   });

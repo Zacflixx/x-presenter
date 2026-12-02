@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import type { AppAction } from '../../core/ipc';
 import { BUILT_IN_BACKGROUNDS } from '../../core/style';
 import type { AppSnapshot, ItemDraft, ItemKind } from '../../core/types';
+import { useContextMenu } from '../shared/ContextMenu';
 import { Icon } from './Icons';
 import type { IconName } from './Icons';
 
@@ -78,6 +79,7 @@ export function BrowserPanel({
   const { operator, songs, services, currentServiceId, serviceTitle } = snapshot;
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Record<string, boolean>>({ songs: true, playlist: true, [currentServiceId]: true });
+  const ctx = useContextMenu();
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const toggle = (key: string): void => setOpen((o) => ({ ...o, [key]: !o[key] }));
@@ -99,6 +101,7 @@ export function BrowserPanel({
 
   return (
     <aside className="browser" aria-label="Browser">
+      {ctx.menu}
       <div className="panel-head">BROWSER</div>
       <div className="search">
         <Icon name="search" size={14} />
@@ -129,7 +132,19 @@ export function BrowserPanel({
           <Folder label="Songs" count={songs.length} open={open.songs === true || q !== ''} onToggle={() => toggle('songs')}>
             {shownSongs.length === 0 ? <li className="trow muted2 static">{songs.length === 0 ? 'No songs yet' : 'No songs match'}</li> : null}
             {shownSongs.map((s) => (
-              <li key={s.id} className="trow leaf" onDoubleClick={() => addSong(s.id)}>
+              <li
+                key={s.id}
+                className="trow leaf"
+                onDoubleClick={() => addSong(s.id)}
+                onContextMenu={(e) =>
+                  ctx.open(e, [
+                    { label: 'Add to the service', hint: 'Double-click', onSelect: () => addSong(s.id) },
+                    { label: 'Edit song...', onSelect: () => onEditSong(s.id) },
+                    'separator',
+                    { label: 'Manage songs...', onSelect: onOpenLibrary }
+                  ])
+                }
+              >
                 <Icon name="note" size={14} />
                 <span className="grow" title="Double-click to add to the service">
                   {s.title}
@@ -238,6 +253,18 @@ export function BrowserPanel({
                 }}
                 onClick={() => dispatch({ type: 'jump', itemIndex: item.itemIndex, sectionIndex: 0 })}
                 onDoubleClick={() => onEditItem(item.itemId)}
+                onContextMenu={(e) =>
+                  ctx.open(e, [
+                    { label: 'Go live', hint: 'Click', onSelect: () => dispatch({ type: 'jump', itemIndex: item.itemIndex, sectionIndex: 0 }) },
+                    { label: item.itemKind === 'song' ? 'Edit song...' : 'Edit...', hint: 'Double-click', onSelect: () => (item.songId ? onEditSong(item.songId) : onEditItem(item.itemId)) },
+                    'separator',
+                    { label: 'Duplicate', onSelect: () => dispatch({ type: 'setlist/duplicate', itemId: item.itemId }) },
+                    { label: 'Move up', hint: 'Alt ↑', disabled: index === 0, onSelect: () => move(item.itemId, index, -1) },
+                    { label: 'Move down', hint: 'Alt ↓', disabled: index >= count - 1, onSelect: () => move(item.itemId, index, 1) },
+                    'separator',
+                    { label: 'Remove from the service', hint: 'Delete', onSelect: () => dispatch({ type: 'setlist/remove', itemId: item.itemId }) }
+                  ])
+                }
                 onKeyDown={(e) => {
                   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                     e.preventDefault();
@@ -270,6 +297,14 @@ export function BrowserPanel({
                 className="trow folder"
                 title="Open this service"
                 onClick={() => dispatch({ type: 'service/open', id: s.id })}
+                onContextMenu={(e) =>
+                  ctx.open(e, [
+                    { label: 'Open this service', onSelect: () => dispatch({ type: 'service/open', id: s.id }) },
+                    { label: 'Duplicate this service', onSelect: () => dispatch({ type: 'service/duplicate', id: s.id }) },
+                    'separator',
+                    { label: 'Manage services...', onSelect: onOpenServices }
+                  ])
+                }
               >
                 <Icon name="right" size={12} />
                 <Icon name="folder" size={14} />

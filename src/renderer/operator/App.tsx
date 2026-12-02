@@ -18,6 +18,7 @@ import { ServicesDialog } from './ServicesDialog';
 import { SlideGrid } from './SlideGrid';
 import { SongEditor } from './SongEditor';
 import { StatusBar } from './StatusBar';
+import { Splitter, usePersistedNumber } from '../shared/layout';
 import { Toolbar } from './Toolbar';
 
 interface EditorState {
@@ -71,6 +72,9 @@ export function App(): React.JSX.Element {
   const [propEditing, setPropEditing] = useState<Prop | 'new' | null>(null);
   const [itemEditor, setItemEditor] = useState<ItemEditorTarget | null>(null);
   const [binTab, setBinTab] = useState<BinTab>('backgrounds');
+  const [leftWidth, setLeftWidth, resetLeft] = usePersistedNumber('left-w', 236, 150, 520);
+  const [rightWidth, setRightWidth, resetRight] = usePersistedNumber('right-w', 364, 240, 700);
+  const [binHeight, setBinHeight, resetBin] = usePersistedNumber('bin-h', 140, 70, 600);
   const searchRef = useRef<HTMLInputElement>(null);
   const binRef = useRef<HTMLDivElement>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
@@ -283,7 +287,7 @@ export function App(): React.JSX.Element {
   const addItem = (draft: ItemDraft): void => setItemEditor({ mode: 'add', draft });
 
   return (
-    <div className="app">
+    <div className="app" style={{ '--left-w': `${leftWidth}px`, '--right-w': `${rightWidth}px`, '--bin-h': `${binHeight}px` } as React.CSSProperties}>
       <Toolbar snapshot={snapshot} dispatch={dispatch} onEdit={editCurrent} onReflow={reflowCurrent} onChooseShare={chooseShare} />
       {snapshot.notice ? (
         <div className="toast" role="alert">
@@ -307,7 +311,9 @@ export function App(): React.JSX.Element {
             binRef.current?.scrollIntoView({ block: 'nearest' });
           }}
         />
-        <SlideGrid view={snapshot.operator} dispatch={dispatch} />
+        <Splitter orientation="vertical" label="Resize the Browser" value={leftWidth} direction={1} onChange={setLeftWidth} onReset={resetLeft} />
+        <SlideGrid view={snapshot.operator} dispatch={dispatch} onEdit={editCurrent} onEditItem={editItem} onReflow={reflowCurrent} />
+        <Splitter orientation="vertical" label="Resize the right panel" value={rightWidth} direction={-1} onChange={setRightWidth} onReset={resetRight} />
         <RightPanel
           snapshot={snapshot}
           dispatch={dispatch}
@@ -315,6 +321,7 @@ export function App(): React.JSX.Element {
           onAddCountdown={() => addItem({ kind: 'countdown', title: 'Service begins shortly', minutes: 5 })}
         />
       </main>
+      <Splitter orientation="horizontal" label="Resize the media bin" value={binHeight} direction={-1} onChange={setBinHeight} onReset={resetBin} />
       <div ref={binRef} className="bin-wrap">
         <MediaBin snapshot={snapshot} dispatch={dispatch} tab={binTab} onTab={setBinTab} onEditProp={(p) => setPropEditing(p ?? 'new')} />
       </div>

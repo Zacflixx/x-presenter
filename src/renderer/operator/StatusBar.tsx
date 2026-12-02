@@ -24,6 +24,9 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ['Alt', '↑ ↓'], action: 'Move the focused playlist item up or down' },
   { keys: ['Alt', '← →'], action: 'Move the focused slide earlier or later in this song (this service only)' },
   { keys: ['Delete'], action: 'Remove the focused playlist item' },
+  { keys: ['Right-click'], action: 'On a slide, playlist item or song: go live, edit, duplicate, move, remove. (Shift + F10 or the menu key opens it from the keyboard.)' },
+  { keys: ['Drag the bars'], action: 'Resize the Browser, the right panel and the media bin. Double-click a bar to reset it.' },
+  { keys: ['F11', 'Esc Esc', 'Right-click'], action: 'On the projector or stage window: leave full-screen (or go back in) so you can reach the desktop' },
   { keys: ['F12'], action: 'Show this list' }
 ];
 

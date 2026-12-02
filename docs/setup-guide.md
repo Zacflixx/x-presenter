@@ -56,6 +56,14 @@ To run from the project folder instead: open PowerShell there, run `npm install`
 - **Props:** the Props tab for name bars and logos over the slides. F4 hides them.
 - **Follow along:** the **Follow** button listens through the microphone and moves the slides on as the words are sung. Allow the microphone if Windows asks. Blank, Logo and Clear always win, and any key takes over.
 
+## 7b. Making the window fit you
+
+- **Right-click** a slide, a playlist item, a song or another service for quick actions: go live, edit, duplicate, move, remove. (Shift + F10 does the same from the keyboard.)
+- **Drag the thin bars** between the Browser, the slides, the right panel and the media bin to resize them. Double-click a bar to put it back. Sizes are remembered.
+- **Slide size** (above the slides) makes the thumbnails bigger or smaller. Click a section title on the right (Output, Stage display, Timers, Layers) to fold it away.
+- In a small window the right panel moves below the slides and the toolbar wraps. The media bin wraps onto more rows as you add pictures.
+- **Getting out of full-screen:** on the projector or stage window press **F11**, press **Esc twice**, or right-click it. The Projector chip also has an Exit full-screen button. Go full-screen puts it back.
+
 ## 8. Before each service
 
 1. Open the projector and stage screens first and check the logo slide shows.

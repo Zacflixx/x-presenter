@@ -454,6 +454,8 @@ export interface ProjectorStatus {
   readonly displayId: number | null;
   /** True when the chosen screen is missing, so the window is showing in a normal window instead. */
   readonly waitingForScreen: boolean;
+  /** True while the window fills its screen. False when it was taken out of full-screen on purpose. */
+  readonly fullscreen: boolean;
 }
 
 export interface RemoteInfo {
