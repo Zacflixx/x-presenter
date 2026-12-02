@@ -1,37 +1,43 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
 import { networkInterfaces } from 'node:os';
-import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, screen, session } from 'electron';
+import { basename, extname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session } from 'electron';
 import type { Display } from 'electron';
 import { CHANNELS } from '../core/ipc';
-import type { AppAction } from '../core/ipc';
+import type { AppAction, OutputName } from '../core/ipc';
 import type { PresenterCommand } from '../core/presenter';
 import { buildRemoteUrl, pickLanAddress } from '../core/remote';
-import type { AppSnapshot, DisplayInfo, ProjectorStatus, RemoteInfo } from '../core/types';
+import { todayIso } from '../core/services';
+import type { AppSnapshot, DisplayInfo, MediaRef, RemoteInfo } from '../core/types';
+import { importImage, MEDIA_EXTENSIONS } from './media';
 import { AppModel } from './model';
+import { lockDown, OutputWindow } from './outputWindow';
 import { FilePersistence } from './persistence';
-import type { StoredProjector } from './persistence';
 import { RemoteServer } from './remoteServer';
 
-const RENDERER_DIR = join(__dirname, '..', '..', 'renderer');
 const PRELOAD = join(__dirname, 'preload.js');
 const MAX_IMPORT_BYTES = 1024 * 1024;
-const MAX_AUTO_REOPENS_PER_MINUTE = 3;
+const MEDIA_SCHEME = 'xp-media';
+
+// Pictures are served to the windows through our own address, so they can be shown without
+// giving the pages access to the file system. This must be registered before the app is ready.
+protocol.registerSchemesAsPrivileged([
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }
+]);
+
+// British English for built-in controls such as the date picker (day first).
+app.commandLine.appendSwitch('lang', 'en-GB');
 
 let model: AppModel;
 let remote: RemoteServer | null = null;
 let operator: BrowserWindow | null = null;
-let projector: BrowserWindow | null = null;
-/** True while the projector shows in an ordinary window because its screen is missing. */
-let projectorWindowed = false;
-/** Where the projector should be. Kept while the screen is unplugged so it can come back. */
-let wanted: StoredProjector | null = null;
-let closingProjectorOnPurpose = false;
-let blocker: number | null = null;
+let projector: OutputWindow;
+let stage: OutputWindow;
 let notice: string | null = null;
 let lastRemoteUrl: string | null = null;
-const reopenTimes: number[] = [];
+let mediaDir = '';
 
 const newToken = (): string => randomBytes(12).toString('base64url');
 
@@ -56,22 +62,6 @@ function displayList(): DisplayInfo[] {
   return screen.getAllDisplays().map(displayInfo);
 }
 
-/** Finds a saved screen again: by id first, then by identical position and size. */
-function findDisplay(target: StoredProjector): Display | null {
-  const all = screen.getAllDisplays();
-  return (
-    all.find((d) => d.id === target.id) ??
-    all.find(
-      (d) =>
-        d.bounds.x === target.x &&
-        d.bounds.y === target.y &&
-        d.bounds.width === target.width &&
-        d.bounds.height === target.height
-    ) ??
-    null
-  );
-}
-
 // ---------- snapshot and pushing updates ----------
 
 function remoteInfo(): RemoteInfo {
@@ -81,26 +71,20 @@ function remoteInfo(): RemoteInfo {
   return { running: true, url: buildRemoteUrl(address, remote.port, model.getSettings().remoteToken) };
 }
 
-function projectorStatus(): ProjectorStatus {
-  const open = projector !== null && !projector.isDestroyed();
-  const remembered = wanted ?? model.getSettings().projector;
-  return {
-    open,
-    displayId: remembered ? (findDisplay(remembered)?.id ?? remembered.id) : null,
-    waitingForScreen: open && projectorWindowed
-  };
-}
-
 function snapshot(): AppSnapshot {
   const parts = model.snapshot();
   const info = remoteInfo();
   lastRemoteUrl = info.url;
   return {
     serviceTitle: parts.serviceTitle,
+    currentServiceId: parts.currentServiceId,
+    services: parts.services,
     songs: parts.songs,
     operator: parts.operator,
+    settings: parts.settings,
     displays: displayList(),
-    projector: projectorStatus(),
+    projector: projector.status(),
+    stage: stage.status(),
     remote: info,
     notice
   };
@@ -108,147 +92,9 @@ function snapshot(): AppSnapshot {
 
 function pushAll(): void {
   if (operator && !operator.isDestroyed()) operator.webContents.send(CHANNELS.snapshot, snapshot());
-  pushProjector();
+  projector?.push();
+  stage?.push();
   remote?.broadcast();
-}
-
-function pushProjector(): void {
-  if (projector && !projector.isDestroyed()) {
-    projector.webContents.send(CHANNELS.projectorView, model.projectorView());
-  }
-}
-
-// ---------- projector window ----------
-
-function locked(win: BrowserWindow): void {
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
-}
-
-/**
- * Puts the projector full-screen on `display`, or, if that screen is missing, in a normal
- * window on the main screen so the output never simply disappears.
- */
-function placeProjector(win: BrowserWindow, display: Display | null): void {
-  if (win.isDestroyed()) return;
-  if (display) {
-    projectorWindowed = false;
-    win.setTitle('X-Presenter projector');
-    win.setAlwaysOnTop(true, 'screen-saver');
-    win.setFullScreen(false);
-    win.setBounds(display.bounds);
-    win.setFullScreen(true);
-  } else {
-    projectorWindowed = true;
-    win.setTitle('X-Presenter projector (chosen screen not found)');
-    win.setFullScreen(false);
-    win.setAlwaysOnTop(false);
-    const area = screen.getPrimaryDisplay().workArea;
-    win.setBounds({ x: area.x + 80, y: area.y + 80, width: 960, height: 540 });
-  }
-}
-
-function openProjector(display: Display | null): void {
-  closeProjectorWindow();
-  if (display) {
-    wanted = {
-      id: display.id,
-      x: display.bounds.x,
-      y: display.bounds.y,
-      width: display.bounds.width,
-      height: display.bounds.height
-    };
-    model.setProjectorSetting(wanted);
-  }
-
-  const win = new BrowserWindow({
-    width: 960,
-    height: 540,
-    show: false,
-    frame: true,
-    resizable: true,
-    fullscreenable: true,
-    backgroundColor: '#000000',
-    autoHideMenuBar: true,
-    title: 'X-Presenter projector',
-    webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: false }
-  });
-  projector = win;
-  locked(win);
-  win.setMenuBarVisibility(false);
-  void win.loadFile(join(RENDERER_DIR, 'projector.html'));
-
-  win.once('ready-to-show', () => {
-    placeProjector(win, display);
-    win.show();
-    pushProjector();
-    pushAll();
-  });
-
-  // If the page ever crashes or hangs, reload it at once rather than leaving the screen dead.
-  win.webContents.on('render-process-gone', () => {
-    if (!win.isDestroyed()) win.webContents.reload();
-  });
-  win.on('unresponsive', () => {
-    if (!win.isDestroyed()) win.webContents.reload();
-  });
-  win.webContents.on('did-finish-load', pushProjector);
-
-  win.on('closed', () => {
-    if (projector === win) projector = null;
-    stopBlocker();
-    const deliberate = closingProjectorOnPurpose;
-    closingProjectorOnPurpose = false;
-    if (!deliberate) maybeReopen();
-    pushAll();
-  });
-
-  if (blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
-}
-
-function stopBlocker(): void {
-  if (blocker !== null && projector === null) {
-    powerSaveBlocker.stop(blocker);
-    blocker = null;
-  }
-}
-
-function closeProjectorWindow(): void {
-  if (projector && !projector.isDestroyed()) {
-    closingProjectorOnPurpose = true;
-    projector.close();
-  }
-  projector = null;
-  projectorWindowed = false;
-  stopBlocker();
-}
-
-/** The projector was closed by something other than the operator (for example Alt+F4). Bring it back. */
-function maybeReopen(): void {
-  if (!wanted) return;
-  const now = Date.now();
-  while (reopenTimes.length > 0 && now - (reopenTimes[0] ?? 0) > 60000) reopenTimes.shift();
-  if (reopenTimes.length >= MAX_AUTO_REOPENS_PER_MINUTE) return;
-  reopenTimes.push(now);
-  setTimeout(() => {
-    if (!wanted || projector) return;
-    openProjector(findDisplay(wanted));
-  }, 500);
-}
-
-/** A screen was plugged in, unplugged or changed. Move the projector window, never drop it. */
-function onDisplaysChanged(): void {
-  if (projector && !projector.isDestroyed() && wanted) {
-    const display = findDisplay(wanted);
-    if (display) {
-      if (projectorWindowed || !projector.isFullScreen() || projector.getBounds().x !== display.bounds.x) {
-        placeProjector(projector, display);
-      }
-    } else if (!projectorWindowed) {
-      placeProjector(projector, null);
-    }
-  }
-  pushAll();
 }
 
 // ---------- operator window ----------
@@ -265,11 +111,11 @@ function createOperator(): void {
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: false }
   });
   operator = win;
-  locked(win);
-  void win.loadFile(join(RENDERER_DIR, 'index.html'));
+  lockDown(win);
+  void win.loadFile(join(__dirname, '..', '..', 'renderer', 'index.html'));
 
   win.on('close', (event) => {
-    if (projector && !projector.isDestroyed()) {
+    if (projector.isOpen) {
       const choice = dialog.showMessageBoxSync(win, {
         type: 'warning',
         buttons: ['Keep running', 'Close and blank the projector'],
@@ -284,8 +130,8 @@ function createOperator(): void {
   });
   win.on('closed', () => {
     operator = null;
-    wanted = null;
-    closeProjectorWindow();
+    projector.close();
+    stage.close();
     app.quit();
   });
   win.webContents.on('render-process-gone', () => {
@@ -300,21 +146,27 @@ function handleAction(action: AppAction): void {
   pushAll();
 }
 
+function pickerOptions(title: string, properties: Array<'openFile' | 'multiSelections'>, filters: Electron.FileFilter[]): Electron.OpenDialogOptions {
+  return { title, properties, filters };
+}
+
+async function chooseFiles(options: Electron.OpenDialogOptions): Promise<string[]> {
+  const result = operator ? await dialog.showOpenDialog(operator, options) : await dialog.showOpenDialog(options);
+  return result.canceled ? [] : result.filePaths;
+}
+
 async function importFiles(): Promise<number> {
-  const options = {
-    title: 'Import songs',
-    properties: ['openFile', 'multiSelections'] as Array<'openFile' | 'multiSelections'>,
-    filters: [
+  const paths = await chooseFiles(
+    pickerOptions('Import songs', ['openFile', 'multiSelections'], [
       { name: 'Song files', extensions: ['txt', 'cho', 'crd', 'chordpro', 'chopro', 'pro'] },
       { name: 'All files', extensions: ['*'] }
-    ]
-  };
-  const result = operator ? await dialog.showOpenDialog(operator, options) : await dialog.showOpenDialog(options);
-  if (result.canceled) return 0;
+    ])
+  );
+  if (paths.length === 0) return 0;
 
   let added = 0;
   const problems: string[] = [];
-  for (const path of result.filePaths) {
+  for (const path of paths) {
     const name = basename(path, extname(path));
     try {
       if ((await stat(path)).size > MAX_IMPORT_BYTES) {
@@ -333,11 +185,33 @@ async function importFiles(): Promise<number> {
   return added;
 }
 
+async function pickImage(): Promise<MediaRef | null> {
+  const paths = await chooseFiles(
+    pickerOptions('Choose a picture', ['openFile'], [{ name: 'Pictures', extensions: MEDIA_EXTENSIONS }])
+  );
+  const path = paths[0];
+  if (!path) return null;
+  try {
+    return importImage(path, mediaDir);
+  } catch (error) {
+    notice = error instanceof Error ? error.message : 'That picture could not be used.';
+    pushAll();
+    return null;
+  }
+}
+
+function outputOf(name: OutputName): OutputWindow {
+  return name === 'projector' ? projector : stage;
+}
+
 function registerIpc(): void {
   ipcMain.handle(CHANNELS.getSnapshot, () => snapshot());
   ipcMain.handle(CHANNELS.getProjectorView, () => model.projectorView());
+  ipcMain.handle(CHANNELS.getStageView, () => model.stageView());
   ipcMain.handle(CHANNELS.getSong, (_e, id: unknown) => (typeof id === 'string' ? model.getEditable(id) : null));
+  ipcMain.handle(CHANNELS.getItem, (_e, id: unknown) => (typeof id === 'string' ? model.getItem(id) : null));
   ipcMain.handle(CHANNELS.importFiles, () => importFiles());
+  ipcMain.handle(CHANNELS.pickImage, () => pickImage());
   ipcMain.on(CHANNELS.dispatch, (_e, action: AppAction) => {
     try {
       handleAction(action);
@@ -345,14 +219,25 @@ function registerIpc(): void {
       console.error('Action failed', error);
     }
   });
-  ipcMain.on(CHANNELS.openProjector, (_e, displayId: unknown) => {
+  ipcMain.on(CHANNELS.openOutput, (_e, name: unknown, displayId: unknown) => {
+    if (name !== 'projector' && name !== 'stage') return;
     const display = screen.getAllDisplays().find((d) => d.id === displayId);
-    if (display) openProjector(display);
+    if (display) outputOf(name).open(display);
   });
-  ipcMain.on(CHANNELS.closeProjector, () => {
-    wanted = null;
-    closeProjectorWindow();
-    pushAll();
+  ipcMain.on(CHANNELS.closeOutput, (_e, name: unknown) => {
+    if (name === 'projector' || name === 'stage') outputOf(name).close();
+  });
+}
+
+function registerMedia(): void {
+  protocol.handle(MEDIA_SCHEME, async (request) => {
+    const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
+    if (!/^[a-z0-9-]+\.(png|jpg)$/.test(name)) return new Response('Not found', { status: 404 });
+    try {
+      return await net.fetch(pathToFileURL(join(mediaDir, name)).toString());
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
   });
 }
 
@@ -374,6 +259,29 @@ async function startRemote(): Promise<void> {
   }
 }
 
+function makeOutputs(): void {
+  projector = new OutputWindow({
+    htmlFile: 'projector.html',
+    preload: PRELOAD,
+    title: 'X-Presenter projector',
+    viewChannel: CHANNELS.projectorView,
+    getView: () => model.projectorView(),
+    getRemembered: () => model.getSettings().projector,
+    remember: (s) => model.setScreenSetting('projector', s),
+    onChange: pushAll
+  });
+  stage = new OutputWindow({
+    htmlFile: 'stage.html',
+    preload: PRELOAD,
+    title: 'X-Presenter stage display',
+    viewChannel: CHANNELS.stageView,
+    getView: () => model.stageView(),
+    getRemembered: () => model.getSettings().stage,
+    remember: (s) => model.setScreenSetting('stage', s),
+    onChange: pushAll
+  });
+}
+
 // ---------- start-up ----------
 
 if (!app.requestSingleInstanceLock()) {
@@ -391,15 +299,28 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(async () => {
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    mediaDir = join(app.getPath('userData'), 'media');
+    registerMedia();
 
-    model = new AppModel(new FilePersistence(join(app.getPath('userData'), 'library.json'), newToken), randomUUID, newToken, pushAll);
+    const deps = { newToken, newId: randomUUID, today: () => todayIso(new Date()) };
+    model = new AppModel(
+      new FilePersistence(join(app.getPath('userData'), 'library.json'), deps),
+      { newId: randomUUID, newToken, now: () => new Date() },
+      pushAll
+    );
+    makeOutputs();
     registerIpc();
     await startRemote();
     createOperator();
 
-    screen.on('display-added', onDisplaysChanged);
-    screen.on('display-removed', onDisplaysChanged);
-    screen.on('display-metrics-changed', onDisplaysChanged);
+    const displaysChanged = (): void => {
+      projector.onDisplaysChanged();
+      stage.onDisplaysChanged();
+      pushAll();
+    };
+    screen.on('display-added', displaysChanged);
+    screen.on('display-removed', displaysChanged);
+    screen.on('display-metrics-changed', displaysChanged);
 
     // Wi-Fi often connects after launch, so keep the phone address fresh.
     setInterval(() => {

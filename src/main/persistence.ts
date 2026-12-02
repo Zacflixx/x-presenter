@@ -1,15 +1,20 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, copyFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { DEFAULT_WELCOME } from '../core/decks';
 import type { Cursor } from '../core/presenter';
-import type { SetlistItem } from '../core/types';
+import { cleanTitle, isIsoDate, newService, START_CURSOR } from '../core/services';
+import type { ServiceRecord } from '../core/services';
+import { DEFAULT_BACKGROUND, isHexColor } from '../core/style';
+import type { Background, SetlistItem, Welcome } from '../core/types';
 
 export interface StoredSong {
   readonly id: string;
   readonly title: string;
   readonly source: string;
+  readonly background?: Background;
 }
 
-export interface StoredProjector {
+export interface StoredScreen {
   readonly id: number;
   readonly x: number;
   readonly y: number;
@@ -17,21 +22,24 @@ export interface StoredProjector {
   readonly height: number;
 }
 
+/** Kept under its old name too, since the projector was the first screen. */
+export type StoredProjector = StoredScreen;
+
 export interface StoredSettings {
-  readonly projector: StoredProjector | null;
+  readonly projector: StoredScreen | null;
+  readonly stage: StoredScreen | null;
   readonly remoteToken: string;
   readonly remotePort: number;
+  readonly welcome: Welcome;
+  readonly defaultBackground: Background;
 }
 
 export interface StoredData {
   readonly songs: readonly StoredSong[];
-  readonly setlist: readonly SetlistItem[];
-  readonly cursor: Cursor;
-  readonly serviceTitle: string;
+  readonly services: readonly ServiceRecord[];
+  readonly currentServiceId: string;
   readonly settings: StoredSettings;
 }
-
-export const DEFAULT_SERVICE_TITLE = 'Sunday Service';
 
 export interface Persistence {
   /** Returns null when nothing has been saved yet (first run). */
@@ -41,68 +49,168 @@ export interface Persistence {
 
 export const DEFAULT_REMOTE_PORT = 8080;
 
+/** Things the loader needs from outside, so it stays testable. */
+export interface LoadDeps {
+  readonly newToken: () => string;
+  readonly newId: () => string;
+  /** Today as YYYY-MM-DD, used to date a service migrated from an older save file. */
+  readonly today: () => string;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isInt(value: unknown): value is number {
+function isNum(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function parseBackground(raw: unknown): Background | null {
+  if (!isRecord(raw)) return null;
+  if (raw.kind === 'color' && typeof raw.color === 'string' && isHexColor(raw.color)) {
+    return { kind: 'color', color: raw.color };
+  }
+  if (
+    raw.kind === 'gradient' &&
+    typeof raw.from === 'string' &&
+    typeof raw.to === 'string' &&
+    isHexColor(raw.from) &&
+    isHexColor(raw.to) &&
+    isNum(raw.angle)
+  ) {
+    return { kind: 'gradient', from: raw.from, to: raw.to, angle: raw.angle };
+  }
+  if (
+    raw.kind === 'image' &&
+    typeof raw.file === 'string' &&
+    /^[a-z0-9-]+\.(png|jpg)$/.test(raw.file) &&
+    isNum(raw.maxLuminance)
+  ) {
+    return { kind: 'image', file: raw.file, maxLuminance: Math.min(1, Math.max(0, raw.maxLuminance)) };
+  }
+  return null;
+}
+
+function parseScreen(raw: unknown): StoredScreen | null {
+  if (isRecord(raw) && isNum(raw.id) && isNum(raw.x) && isNum(raw.y) && isNum(raw.width) && isNum(raw.height)) {
+    return { id: raw.id, x: raw.x, y: raw.y, width: raw.width, height: raw.height };
+  }
+  return null;
+}
+
+function parseCursor(raw: unknown): Cursor {
+  if (isRecord(raw) && isNum(raw.itemIndex) && isNum(raw.sectionIndex) && isNum(raw.slideIndex)) {
+    return { itemIndex: raw.itemIndex, sectionIndex: raw.sectionIndex, slideIndex: raw.slideIndex };
+  }
+  return START_CURSOR;
+}
+
+function parseItem(raw: unknown, songIds: ReadonlySet<string>): SetlistItem | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string') return null;
+  const common = {
+    id: raw.id,
+    ...(typeof raw.cue === 'string' && raw.cue.trim() !== '' ? { cue: raw.cue.slice(0, 300) } : {}),
+    ...(parseBackground(raw.background) ? { background: parseBackground(raw.background) as Background } : {})
+  };
+  const kind = raw.kind ?? 'song'; // older save files had songs only
+  switch (kind) {
+    case 'song':
+      return typeof raw.songId === 'string' && songIds.has(raw.songId) ? { ...common, kind: 'song', songId: raw.songId } : null;
+    case 'notice':
+      return typeof raw.title === 'string' && typeof raw.body === 'string'
+        ? { ...common, kind: 'notice', title: raw.title.slice(0, 120), body: raw.body.slice(0, 5000) }
+        : null;
+    case 'reading':
+      return typeof raw.reference === 'string' && typeof raw.text === 'string'
+        ? { ...common, kind: 'reading', reference: raw.reference.slice(0, 120), text: raw.text.slice(0, 20000) }
+        : null;
+    case 'welcome':
+      return { ...common, kind: 'welcome' };
+    case 'closing':
+      return typeof raw.text === 'string' ? { ...common, kind: 'closing', text: raw.text.slice(0, 2000) } : null;
+    default:
+      return null;
+  }
+}
+
+function parseItems(raw: unknown, songIds: ReadonlySet<string>): SetlistItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: SetlistItem[] = [];
+  for (const entry of raw as unknown[]) {
+    const item = parseItem(entry, songIds);
+    if (item) items.push(item);
+  }
+  return items;
+}
+
+function parseWelcome(raw: unknown): Welcome {
+  if (!isRecord(raw)) return DEFAULT_WELCOME;
+  const text = typeof raw.text === 'string' ? raw.text.slice(0, 400) : DEFAULT_WELCOME.text;
+  const image = typeof raw.image === 'string' && /^[a-z0-9-]+\.(png|jpg)$/.test(raw.image) ? raw.image : null;
+  return { text, image };
+}
+
 /** Reads saved data defensively: anything malformed is dropped rather than crashing the app. */
-export function parseStoredData(raw: unknown, newToken: () => string): StoredData | null {
+export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null {
   if (!isRecord(raw)) return null;
 
   const songs: StoredSong[] = [];
   if (Array.isArray(raw.songs)) {
     for (const s of raw.songs as unknown[]) {
       if (isRecord(s) && typeof s.id === 'string' && typeof s.title === 'string' && typeof s.source === 'string') {
-        songs.push({ id: s.id, title: s.title, source: s.source });
+        const background = parseBackground(s.background);
+        songs.push({ id: s.id, title: s.title, source: s.source, ...(background ? { background } : {}) });
       }
     }
   }
-
   const songIds = new Set(songs.map((s) => s.id));
-  const setlist: SetlistItem[] = [];
-  if (Array.isArray(raw.setlist)) {
-    for (const i of raw.setlist as unknown[]) {
-      if (isRecord(i) && typeof i.id === 'string' && typeof i.songId === 'string' && songIds.has(i.songId)) {
-        const cue = typeof i.cue === 'string' && i.cue.trim() !== '' ? i.cue.slice(0, 300) : undefined;
-        setlist.push(cue === undefined ? { id: i.id, songId: i.songId } : { id: i.id, songId: i.songId, cue });
+
+  const services: ServiceRecord[] = [];
+  if (Array.isArray(raw.services)) {
+    for (const s of raw.services as unknown[]) {
+      if (isRecord(s) && typeof s.id === 'string' && typeof s.title === 'string') {
+        services.push({
+          id: s.id,
+          title: cleanTitle(s.title),
+          date: typeof s.date === 'string' && isIsoDate(s.date) ? s.date : deps.today(),
+          items: parseItems(s.items, songIds),
+          cursor: parseCursor(s.cursor)
+        });
       }
     }
+  } else if (Array.isArray(raw.setlist)) {
+    // Save file from the first version: one setlist, no dates.
+    const title = typeof raw.serviceTitle === 'string' ? raw.serviceTitle : '';
+    services.push({
+      ...newService(deps.newId(), title, deps.today()),
+      items: parseItems(raw.setlist, songIds),
+      cursor: parseCursor(raw.cursor)
+    });
   }
 
-  let cursor: Cursor = { itemIndex: 0, sectionIndex: 0, slideIndex: 0 };
-  const c = raw.cursor;
-  if (isRecord(c) && isInt(c.itemIndex) && isInt(c.sectionIndex) && isInt(c.slideIndex)) {
-    cursor = { itemIndex: c.itemIndex, sectionIndex: c.sectionIndex, slideIndex: c.slideIndex };
-  }
+  const currentServiceId =
+    typeof raw.currentServiceId === 'string' && services.some((s) => s.id === raw.currentServiceId)
+      ? raw.currentServiceId
+      : (services[0]?.id ?? '');
 
-  let projector: StoredProjector | null = null;
+  const st = isRecord(raw.settings) ? raw.settings : {};
   let remoteToken = '';
   let remotePort = DEFAULT_REMOTE_PORT;
-  const st = raw.settings;
-  if (isRecord(st)) {
-    const p = st.projector;
-    if (isRecord(p) && isInt(p.id) && isInt(p.x) && isInt(p.y) && isInt(p.width) && isInt(p.height)) {
-      projector = { id: p.id, x: p.x, y: p.y, width: p.width, height: p.height };
-    }
-    if (typeof st.remoteToken === 'string' && st.remoteToken.length >= 8) remoteToken = st.remoteToken;
-    if (isInt(st.remotePort) && st.remotePort >= 1024 && st.remotePort <= 65535) remotePort = st.remotePort;
-  }
-
-  const serviceTitle =
-    typeof raw.serviceTitle === 'string' && raw.serviceTitle.trim() !== ''
-      ? raw.serviceTitle.slice(0, 80)
-      : DEFAULT_SERVICE_TITLE;
+  if (typeof st.remoteToken === 'string' && st.remoteToken.length >= 8) remoteToken = st.remoteToken;
+  if (isNum(st.remotePort) && st.remotePort >= 1024 && st.remotePort <= 65535) remotePort = st.remotePort;
 
   return {
     songs,
-    setlist,
-    cursor,
-    serviceTitle,
-    settings: { projector, remoteToken: remoteToken || newToken(), remotePort }
+    services,
+    currentServiceId,
+    settings: {
+      projector: parseScreen(st.projector),
+      stage: parseScreen(st.stage),
+      remoteToken: remoteToken || deps.newToken(),
+      remotePort,
+      welcome: parseWelcome(st.welcome),
+      defaultBackground: parseBackground(st.defaultBackground) ?? DEFAULT_BACKGROUND
+    }
   };
 }
 
@@ -113,14 +221,14 @@ export function parseStoredData(raw: unknown, newToken: () => string): StoredDat
 export class FilePersistence implements Persistence {
   constructor(
     private readonly path: string,
-    private readonly newToken: () => string
+    private readonly deps: LoadDeps
   ) {}
 
   load(): StoredData | null {
     for (const candidate of [this.path, `${this.path}.bak`]) {
       if (!existsSync(candidate)) continue;
       try {
-        const parsed = parseStoredData(JSON.parse(readFileSync(candidate, 'utf8')) as unknown, this.newToken);
+        const parsed = parseStoredData(JSON.parse(readFileSync(candidate, 'utf8')) as unknown, this.deps);
         if (parsed) return parsed;
       } catch {
         // Corrupt file: fall through to the backup.
@@ -132,7 +240,7 @@ export class FilePersistence implements Persistence {
   save(data: StoredData): void {
     mkdirSync(dirname(this.path), { recursive: true });
     const tmp = `${this.path}.tmp`;
-    writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+    writeFileSync(tmp, JSON.stringify({ version: 2, ...data }, null, 2), 'utf8');
     if (existsSync(this.path)) copyFileSync(this.path, `${this.path}.bak`);
     renameSync(tmp, this.path);
   }

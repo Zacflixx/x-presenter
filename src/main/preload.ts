@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from '../core/ipc';
-import type { AppAction, EditableSong, XPApi } from '../core/ipc';
-import type { AppSnapshot, SlideView } from '../core/types';
+import type { AppAction, EditableSong, OutputName, XPApi } from '../core/ipc';
+import type { AppSnapshot, MediaRef, SetlistItem, SlideView, StageView } from '../core/types';
 
 function subscribe<T>(channel: string, callback: (value: T) => void): () => void {
   const listener = (_event: Electron.IpcRendererEvent, value: T): void => callback(value);
@@ -16,11 +16,15 @@ const api: XPApi = {
   onSnapshot: (callback) => subscribe<AppSnapshot>(CHANNELS.snapshot, callback),
   dispatch: (action: AppAction) => ipcRenderer.send(CHANNELS.dispatch, action),
   getSong: (id) => ipcRenderer.invoke(CHANNELS.getSong, id) as Promise<EditableSong | null>,
+  getItem: (itemId) => ipcRenderer.invoke(CHANNELS.getItem, itemId) as Promise<SetlistItem | null>,
   importFiles: () => ipcRenderer.invoke(CHANNELS.importFiles) as Promise<number>,
-  openProjector: (displayId) => ipcRenderer.send(CHANNELS.openProjector, displayId),
-  closeProjector: () => ipcRenderer.send(CHANNELS.closeProjector),
+  pickImage: () => ipcRenderer.invoke(CHANNELS.pickImage) as Promise<MediaRef | null>,
+  openOutput: (name: OutputName, displayId) => ipcRenderer.send(CHANNELS.openOutput, name, displayId),
+  closeOutput: (name: OutputName) => ipcRenderer.send(CHANNELS.closeOutput, name),
   getProjectorView: () => ipcRenderer.invoke(CHANNELS.getProjectorView) as Promise<SlideView>,
-  onProjectorView: (callback) => subscribe<SlideView>(CHANNELS.projectorView, callback)
+  onProjectorView: (callback) => subscribe<SlideView>(CHANNELS.projectorView, callback),
+  getStageView: () => ipcRenderer.invoke(CHANNELS.getStageView) as Promise<StageView>,
+  onStageView: (callback) => subscribe<StageView>(CHANNELS.stageView, callback)
 };
 
 contextBridge.exposeInMainWorld('xp', api);
