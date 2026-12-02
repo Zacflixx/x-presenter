@@ -26,6 +26,8 @@ export interface ShareHandlerDeps {
   readonly getShare: () => ShareState | null;
   /** True for the projector window's page. Nothing else may capture the screen. */
   readonly isProjectorFrame: (frame: WebFrameMain | null) => boolean;
+  /** Called with the plain reason when a capture request is refused, so the operator can be told why. */
+  readonly onRefused?: (reason: string) => void;
 }
 
 /**
@@ -37,8 +39,16 @@ export function installShareHandler(session: Session, deps: ShareHandlerDeps): v
   session.setDisplayMediaRequestHandler(
     (request, callback) => {
       const share = deps.getShare();
-      if (!share || !deps.isProjectorFrame(request.frame)) {
+      const refuse = (reason: string): void => {
+        deps.onRefused?.(reason);
         callback({});
+      };
+      if (!share) {
+        refuse('nothing was chosen to share');
+        return;
+      }
+      if (!deps.isProjectorFrame(request.frame)) {
+        refuse('the request did not come from the projector window');
         return;
       }
       void desktopCapturer
@@ -46,12 +56,12 @@ export function installShareHandler(session: Session, deps: ShareHandlerDeps): v
         .then((sources) => {
           const source = sources.find((s) => s.id === share.sourceId);
           if (!source) {
-            callback({});
+            refuse('that screen or window is no longer available (it may have closed or been minimised)');
             return;
           }
           callback({ video: source, ...(request.audioRequested && share.audio ? { audio: 'loopbackWithMute' as const } : {}) });
         })
-        .catch(() => callback({}));
+        .catch(() => refuse('Windows would not list the screens and windows'));
     },
     { useSystemPicker: false }
   );

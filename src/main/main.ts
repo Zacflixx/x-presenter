@@ -51,6 +51,8 @@ let audioHost: AudioHost;
 let followHost: FollowHost;
 let stage: OutputWindow;
 let notice: string | null = null;
+/** Why the last capture request was refused, to put in the message the operator sees. */
+let shareRefusal: string | null = null;
 let lastRemoteUrl: string | null = null;
 let mediaDir = '';
 
@@ -215,6 +217,11 @@ function createOperator(): void {
 // ---------- actions from the windows and the phone ----------
 
 function handleAction(action: AppAction): void {
+  // If a share could not start, say which check refused it.
+  if (action.type === 'share/ended' && shareRefusal !== null) {
+    action = { ...action, reason: `The screen or window could not be shared: ${shareRefusal}. The slides are back.` };
+  }
+  if (action.type === 'share/ended' || action.type === 'share/start') shareRefusal = null;
   notice = model.dispatch(action);
   pushAll();
 }
@@ -623,7 +630,10 @@ if (!app.requestSingleInstanceLock()) {
     audioHost = new AudioHost(PRELOAD, () => model.audioStatus(), CHANNELS.audioStatus);
     installShareHandler(session.defaultSession, {
       getShare: () => model.shareStatus().share,
-      isProjectorFrame: (frame) => projector.ownsWebContents(webContentsOfFrame(frame))
+      isProjectorFrame: (frame) => projector.ownsWebContents(webContentsOfFrame(frame)),
+      onRefused: (reason) => {
+        shareRefusal = reason;
+      }
     });
     registerIpc();
     await startRemote();
