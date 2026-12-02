@@ -16,10 +16,17 @@ export function parseRemoteCommand(raw: unknown): PresenterCommand | null {
     case 'prev':
     case 'blank':
     case 'logo':
+    case 'clear':
+    case 'live':
       return { type: raw.type };
     case 'jump':
       if (isIndex(raw.itemIndex) && isIndex(raw.sectionIndex)) {
-        return { type: 'jump', itemIndex: raw.itemIndex, sectionIndex: raw.sectionIndex };
+        if (raw.slideIndex === undefined) {
+          return { type: 'jump', itemIndex: raw.itemIndex, sectionIndex: raw.sectionIndex };
+        }
+        if (isIndex(raw.slideIndex)) {
+          return { type: 'jump', itemIndex: raw.itemIndex, sectionIndex: raw.sectionIndex, slideIndex: raw.slideIndex };
+        }
       }
       return null;
     default:

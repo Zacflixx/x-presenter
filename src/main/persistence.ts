@@ -27,8 +27,11 @@ export interface StoredData {
   readonly songs: readonly StoredSong[];
   readonly setlist: readonly SetlistItem[];
   readonly cursor: Cursor;
+  readonly serviceTitle: string;
   readonly settings: StoredSettings;
 }
+
+export const DEFAULT_SERVICE_TITLE = 'Sunday Service';
 
 export interface Persistence {
   /** Returns null when nothing has been saved yet (first run). */
@@ -64,7 +67,8 @@ export function parseStoredData(raw: unknown, newToken: () => string): StoredDat
   if (Array.isArray(raw.setlist)) {
     for (const i of raw.setlist as unknown[]) {
       if (isRecord(i) && typeof i.id === 'string' && typeof i.songId === 'string' && songIds.has(i.songId)) {
-        setlist.push({ id: i.id, songId: i.songId });
+        const cue = typeof i.cue === 'string' && i.cue.trim() !== '' ? i.cue.slice(0, 300) : undefined;
+        setlist.push(cue === undefined ? { id: i.id, songId: i.songId } : { id: i.id, songId: i.songId, cue });
       }
     }
   }
@@ -88,10 +92,16 @@ export function parseStoredData(raw: unknown, newToken: () => string): StoredDat
     if (isInt(st.remotePort) && st.remotePort >= 1024 && st.remotePort <= 65535) remotePort = st.remotePort;
   }
 
+  const serviceTitle =
+    typeof raw.serviceTitle === 'string' && raw.serviceTitle.trim() !== ''
+      ? raw.serviceTitle.slice(0, 80)
+      : DEFAULT_SERVICE_TITLE;
+
   return {
     songs,
     setlist,
     cursor,
+    serviceTitle,
     settings: { projector, remoteToken: remoteToken || newToken(), remotePort }
   };
 }

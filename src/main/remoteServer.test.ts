@@ -3,7 +3,7 @@ import type { PresenterCommand } from '../core/presenter';
 import type { OperatorView } from '../core/types';
 import { RemoteServer } from './remoteServer';
 
-const view: OperatorView = { mode: 'live', current: null, next: null, outline: [] };
+const view: OperatorView = { mode: 'live', current: null, next: null, upcoming: [], song: null, outline: [] };
 
 let server: RemoteServer | null = null;
 // A fresh port per test, so fetch never reuses a connection that the previous test closed.

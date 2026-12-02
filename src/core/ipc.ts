@@ -22,7 +22,9 @@ export type AppAction =
   | { readonly type: 'setlist/add'; readonly songId: string }
   | { readonly type: 'setlist/remove'; readonly itemId: string }
   | { readonly type: 'setlist/move'; readonly itemId: string; readonly delta: -1 | 1 }
-  | { readonly type: 'setlist/clear' };
+  | { readonly type: 'setlist/clear' }
+  | { readonly type: 'setlist/cue'; readonly itemId: string; readonly cue: string }
+  | { readonly type: 'service/title'; readonly title: string };
 
 export interface EditableSong {
   readonly id: string;

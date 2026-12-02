@@ -1,11 +1,11 @@
 import { applyPresenterCommand, initialPresenter, reconcile } from '../core/presenter';
 import type { PresenterState } from '../core/presenter';
 import { parseSong, UNTITLED } from '../core/parser';
-import { addSong, moveItem, removeItem, removeSong } from '../core/setlist';
+import { addSong, moveItem, removeItem, removeSong, setCue } from '../core/setlist';
 import type { AppAction, EditableSong } from '../core/ipc';
 import type { OperatorView, SetlistItem, SlideView, Song, SongSummary } from '../core/types';
 import { buildOperatorView, buildProjectorView } from '../core/view';
-import { DEFAULT_REMOTE_PORT } from './persistence';
+import { DEFAULT_REMOTE_PORT, DEFAULT_SERVICE_TITLE } from './persistence';
 import type { Persistence, StoredData, StoredProjector, StoredSettings } from './persistence';
 
 // Public domain (John Newton, 1779). Shown on first run so the app is not empty.
@@ -29,6 +29,7 @@ And grace will lead me home.
 `;
 
 export interface ModelSnapshot {
+  readonly serviceTitle: string;
   readonly songs: readonly SongSummary[];
   readonly operator: OperatorView;
 }
@@ -43,6 +44,7 @@ export class AppModel {
   private setlist: SetlistItem[] = [];
   private presenter: PresenterState = initialPresenter();
   private settings: StoredSettings;
+  private serviceTitle = DEFAULT_SERVICE_TITLE;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly lookup = (id: string): Song | undefined => this.songs.get(id);
@@ -60,6 +62,7 @@ export class AppModel {
       // Resume where the service was, but always start on the logo so nothing shows by surprise.
       this.presenter = reconcile({ cursor: stored.cursor, mode: 'logo' }, this.setlist, this.lookup);
       this.settings = stored.settings;
+      this.serviceTitle = stored.serviceTitle;
     } else {
       this.settings = { projector: null, remoteToken: newToken(), remotePort: DEFAULT_REMOTE_PORT };
       const sample = this.putSong(newId(), 'Amazing Grace', SAMPLE_SOURCE);
@@ -74,7 +77,7 @@ export class AppModel {
     const songs: SongSummary[] = [...this.songs.values()]
       .map((s) => ({ id: s.id, title: s.title, author: s.author, sectionCount: s.sections.length }))
       .sort((a, b) => a.title.localeCompare(b.title, 'en-GB', { sensitivity: 'base' }));
-    return { songs, operator: this.operatorView() };
+    return { serviceTitle: this.serviceTitle, songs, operator: this.operatorView() };
   }
 
   operatorView(): OperatorView {
@@ -109,6 +112,8 @@ export class AppModel {
       case 'prev':
       case 'blank':
       case 'logo':
+      case 'clear':
+      case 'live':
       case 'jump':
         this.presenter = applyPresenterCommand(this.presenter, action, this.setlist, this.lookup);
         this.saveSoon();
@@ -139,6 +144,14 @@ export class AppModel {
       case 'setlist/clear':
         this.setlist = [];
         this.afterLibraryChange();
+        break;
+      case 'setlist/cue':
+        this.setlist = setCue(this.setlist, action.itemId, action.cue);
+        this.saveNow();
+        break;
+      case 'service/title':
+        this.serviceTitle = action.title.trim().slice(0, 80) || DEFAULT_SERVICE_TITLE;
+        this.saveNow();
         break;
     }
     this.onChange();
@@ -195,6 +208,7 @@ export class AppModel {
       songs: [...this.sources.entries()].map(([id, s]) => ({ id, title: s.title, source: s.source })),
       setlist: this.setlist,
       cursor: this.presenter.cursor,
+      serviceTitle: this.serviceTitle,
       settings: this.settings
     };
   }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyPresenterCommand, flattenFrames, initialPresenter, reconcile } from './presenter';
 import type { PresenterCommand, PresenterState } from './presenter';
-import { addSong, moveItem, removeItem, removeSong } from './setlist';
+import { addSong, moveItem, removeItem, removeSong, setCue } from './setlist';
 import { AMAZING_GRACE_PLAIN, BE_THOU_MY_VISION_CHORDPRO, lookupOf, makeSong } from './testSongs';
 import type { SetlistItem } from './types';
-import { buildOperatorView, buildProjectorView } from './view';
+import { buildOperatorView, buildProjectorView, lyricsToSlideView, operatorToSlideView } from './view';
 
 const grace = makeSong('grace', AMAZING_GRACE_PLAIN, 'Amazing Grace');
 const vision = makeSong('vision', BE_THOU_MY_VISION_CHORDPRO);
@@ -83,6 +83,71 @@ describe('presenter navigation', () => {
     const shorter = removeItem(setlist, 'b');
     const fixed = reconcile(s, shorter, lookup);
     expect(fixed.cursor.itemIndex).toBe(0);
+  });
+});
+
+describe('clear, live and slide jumps', () => {
+  it('clear shows the background only and toggles back', () => {
+    let s = run(initialPresenter(), { type: 'next' }, { type: 'clear' });
+    expect(buildProjectorView(s, setlist, lookup)).toEqual({ kind: 'clear' });
+    s = run(s, { type: 'clear' });
+    expect(s.mode).toBe('live');
+  });
+
+  it('live brings back the selected slide from blank, logo or clear', () => {
+    const live = run(initialPresenter(), { type: 'jump', itemIndex: 1, sectionIndex: 1 });
+    for (const away of ['blank', 'logo', 'clear'] as const) {
+      const hidden = run(live, { type: away });
+      expect(hidden.mode).toBe(away);
+      const back = run(hidden, { type: 'live' });
+      expect(back).toEqual(live);
+    }
+  });
+
+  it('jumps to a specific slide within a section', () => {
+    const long = makeSong('long', Array.from({ length: 8 }, (_, i) => `Line ${i + 1}`).join('\n'), 'Long');
+    const list: SetlistItem[] = [{ id: 'x', songId: 'long' }];
+    const look = lookupOf(long);
+    const s = applyPresenterCommand(initialPresenter(), { type: 'jump', itemIndex: 0, sectionIndex: 0, slideIndex: 1 }, list, look);
+    expect(s.cursor.slideIndex).toBe(1);
+    expect(applyPresenterCommand(s, { type: 'jump', itemIndex: 0, sectionIndex: 0, slideIndex: 5 }, list, look)).toEqual(s);
+  });
+});
+
+describe('song overview for the operator grid', () => {
+  it('lists every slide with section colours, the current and next slide, and chips', () => {
+    const s = run(initialPresenter(), { type: 'jump', itemIndex: 1, sectionIndex: 1 });
+    const op = buildOperatorView(s, setlist, lookup);
+    const song = op.song;
+    if (!song) throw new Error('no song overview');
+    expect(song.title).toBe('Be Thou My Vision');
+    expect(song.key).toBe('D');
+    expect(song.itemIndex).toBe(1);
+    expect(song.itemCount).toBe(2);
+    expect(song.slides.map((x) => x.short)).toEqual(['V1', 'C', 'V2', 'C']);
+    expect(song.slides.map((x) => x.kind)).toEqual(['verse', 'chorus', 'verse', 'chorus']);
+    expect(song.slides.filter((x) => x.current).map((x) => x.index)).toEqual([1]);
+    expect(song.slides.filter((x) => x.next).map((x) => x.index)).toEqual([2]);
+    expect(song.currentSlide).toBe(1);
+    expect(song.sections.map((x) => x.firstSlide)).toEqual([0, 1, 2, 3]);
+    expect(op.current?.songSlideNumber).toBe(2);
+    expect(op.current?.songSlideCount).toBe(4);
+    expect(op.upcoming.map((u) => u.sectionLabel)).toEqual(['Chorus']);
+  });
+
+  it('carries cue notes and clears them with empty text', () => {
+    let list = setCue(setlist, 'a', '  Hold on the chorus  ');
+    expect(list[0]?.cue).toBe('Hold on the chorus');
+    expect(buildOperatorView(initialPresenter(), list, lookup).outline[0]?.cue).toBe('Hold on the chorus');
+    list = setCue(list, 'a', '   ');
+    expect(list[0]).toEqual({ id: 'a', songId: 'grace' });
+  });
+
+  it('turns the operator view into what the screen shows', () => {
+    const live = buildOperatorView(run(initialPresenter(), { type: 'next' }), setlist, lookup);
+    expect(operatorToSlideView(live).kind).toBe('lyrics');
+    expect(operatorToSlideView(buildOperatorView(initialPresenter(), setlist, lookup)).kind).toBe('logo');
+    expect(lyricsToSlideView(null)).toBeNull();
   });
 });
 

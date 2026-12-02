@@ -4,6 +4,15 @@ export function addSong(list: readonly SetlistItem[], songId: string, itemId: st
   return [...list, { id: itemId, songId }];
 }
 
+/** Sets or clears (empty text) the cue note on one item. */
+export function setCue(list: readonly SetlistItem[], itemId: string, cue: string): SetlistItem[] {
+  const text = cue.trim().slice(0, 300);
+  return list.map((item) => {
+    if (item.id !== itemId) return item;
+    return text === '' ? { id: item.id, songId: item.songId } : { ...item, cue: text };
+  });
+}
+
 export function removeItem(list: readonly SetlistItem[], itemId: string): SetlistItem[] {
   return list.filter((item) => item.id !== itemId);
 }

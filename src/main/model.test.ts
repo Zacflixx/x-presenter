@@ -54,6 +54,30 @@ describe('AppModel', () => {
     expect(changes()).toBeGreaterThan(0);
   });
 
+  it('keeps cue notes and the service title across a restart', () => {
+    const store = new MemoryPersistence();
+    const first = makeModel(store).model;
+    const itemId = first.operatorView().outline[0]?.itemId ?? '';
+    first.dispatch({ type: 'setlist/cue', itemId, cue: 'Hold on the chorus' });
+    first.dispatch({ type: 'service/title', title: '  Evening service ' });
+    expect(first.operatorView().outline[0]?.cue).toBe('Hold on the chorus');
+
+    const second = makeModel(store).model;
+    expect(second.operatorView().outline[0]?.cue).toBe('Hold on the chorus');
+    expect(second.snapshot().serviceTitle).toBe('Evening service');
+    second.dispatch({ type: 'service/title', title: '   ' });
+    expect(second.snapshot().serviceTitle).toBe('Sunday Service');
+  });
+
+  it('handles clear and live commands', () => {
+    const { model } = makeModel();
+    model.dispatch({ type: 'jump', itemIndex: 0, sectionIndex: 1 });
+    model.dispatch({ type: 'clear' });
+    expect(model.projectorView()).toEqual({ kind: 'clear' });
+    model.dispatch({ type: 'live' });
+    expect(model.projectorView()).toMatchObject({ kind: 'lyrics', sectionLabel: 'Verse 2' });
+  });
+
   it('refuses a song with no lyrics', () => {
     const { model } = makeModel();
     const problem = model.dispatch({ type: 'song/save', id: null, title: 'Empty', source: '   \n\n' });

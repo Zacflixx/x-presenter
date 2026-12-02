@@ -3,7 +3,7 @@ import { buildRemoteUrl, parseRemoteCommand, pickLanAddress } from './remote';
 
 describe('parseRemoteCommand', () => {
   it('accepts the simple commands', () => {
-    for (const type of ['next', 'prev', 'blank', 'logo']) {
+    for (const type of ['next', 'prev', 'blank', 'logo', 'clear', 'live']) {
       expect(parseRemoteCommand({ type })).toEqual({ type });
     }
   });
@@ -13,6 +13,15 @@ describe('parseRemoteCommand', () => {
       itemIndex: 1,
       sectionIndex: 2
     });
+  });
+  it('accepts a jump to a slide and rejects a bad slide index', () => {
+    expect(parseRemoteCommand({ type: 'jump', itemIndex: 0, sectionIndex: 1, slideIndex: 2 })).toEqual({
+      type: 'jump',
+      itemIndex: 0,
+      sectionIndex: 1,
+      slideIndex: 2
+    });
+    expect(parseRemoteCommand({ type: 'jump', itemIndex: 0, sectionIndex: 1, slideIndex: -3 })).toBeNull();
   });
   it('rejects anything else', () => {
     expect(parseRemoteCommand(null)).toBeNull();

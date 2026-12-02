@@ -32,6 +32,24 @@ const KIND_NAMES: Record<SectionKind, string> = {
 
 const SHORT_KINDS: Record<string, SectionKind> = { v: 'verse', c: 'chorus', b: 'bridge' };
 
+const SHORT_PREFIX: Record<SectionKind, string> = {
+  verse: 'V',
+  chorus: 'C',
+  prechorus: 'PC',
+  bridge: 'B',
+  tag: 'T',
+  intro: 'I',
+  outro: 'E',
+  other: ''
+};
+
+/** Short chip text for a section: "Verse 2" becomes V2, "Chorus" becomes C. */
+export function shortLabel(label: string, kind: SectionKind): string {
+  const number = /(\d+)$/.exec(label)?.[1] ?? '';
+  const prefix = SHORT_PREFIX[kind] || label.slice(0, 2);
+  return `${prefix}${number}`;
+}
+
 export function kindName(kind: SectionKind): string {
   return KIND_NAMES[kind];
 }

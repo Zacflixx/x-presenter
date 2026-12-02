@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLabelLine } from './labels';
+import { parseLabelLine, shortLabel } from './labels';
 import { detectFormat, parseSong, stripChords } from './parser';
 import { splitIntoSlides } from './slides';
 import { AMAZING_GRACE_PLAIN, BE_THOU_MY_VISION_CHORDPRO } from './testSongs';
@@ -32,6 +32,17 @@ describe('parseLabelLine', () => {
     expect(parseLabelLine('Amazing grace, how sweet the sound,')).toBeNull();
     expect(parseLabelLine('Verse of love')).toBeNull();
     expect(parseLabelLine('c')).toBeNull();
+  });
+});
+
+describe('shortLabel', () => {
+  it('makes chip text', () => {
+    expect(shortLabel('Verse 2', 'verse')).toBe('V2');
+    expect(shortLabel('Chorus', 'chorus')).toBe('C');
+    expect(shortLabel('Chorus 2', 'chorus')).toBe('C2');
+    expect(shortLabel('Bridge', 'bridge')).toBe('B');
+    expect(shortLabel('Outro', 'outro')).toBe('E');
+    expect(shortLabel('Interlude', 'other')).toBe('In');
   });
 });
 

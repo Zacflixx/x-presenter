@@ -16,6 +16,7 @@ export const REMOTE_PAGE = `<!doctype html>
   #now { font-size: 22px; font-weight: 700; line-height: 1.3; white-space: pre-line; min-height: 5em; }
   #next { font-size: 16px; color: #ddd; white-space: pre-line; }
   .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .controls.three { grid-template-columns: 1fr 1fr 1fr; }
   button { font: inherit; color: #fff; background: #1d1d1d; border: 2px solid #fff; border-radius: 12px; padding: 14px 10px; min-height: 56px; }
   button:active { background: #444; }
   button:focus-visible { outline: 3px solid #ffd600; outline-offset: 2px; }
@@ -36,8 +37,11 @@ export const REMOTE_PAGE = `<!doctype html>
   <div class="controls">
     <button class="big" id="prev">Previous</button>
     <button class="big primary" id="nextBtn">Next</button>
+  </div>
+  <div class="controls three">
     <button id="blank">Blank</button>
     <button id="logo">Logo</button>
+    <button id="clear">Clear</button>
   </div>
   <div class="card"><h2>Next</h2><div id="next"></div></div>
   <div class="card"><h2>Setlist (tap a section to jump)</h2><div id="outline"></div></div>
@@ -62,12 +66,13 @@ export const REMOTE_PAGE = `<!doctype html>
     return lyrics ? lyrics.sectionLabel + ' - ' + lyrics.songTitle + '\\n\\n' + lyrics.lines.join('\\n') : '';
   }
   function render(v) {
-    var shown = v.mode === 'blank' ? '[Screen is blank]' : v.mode === 'logo' ? '[Showing logo]' : '';
+    var shown = v.mode === 'blank' ? '[Screen is blank]' : v.mode === 'logo' ? '[Showing logo]' : v.mode === 'clear' ? '[Text cleared]' : '';
     $('now').textContent = (shown ? shown + '\\n\\n' : '') + text(v.current);
     $('next').textContent = v.next ? text(v.next) : '(end of service)';
     $('pos').textContent = v.current ? 'Slide ' + v.current.slideNumber + ' of ' + v.current.slideCount : '';
     $('blank').className = v.mode === 'blank' ? 'on' : '';
     $('logo').className = v.mode === 'logo' ? 'on' : '';
+    $('clear').className = v.mode === 'clear' ? 'on' : '';
     var out = $('outline');
     out.textContent = '';
     v.outline.forEach(function (item) {
@@ -92,6 +97,7 @@ export const REMOTE_PAGE = `<!doctype html>
   $('nextBtn').onclick = function () { send({ type: 'next' }); };
   $('blank').onclick = function () { send({ type: 'blank' }); };
   $('logo').onclick = function () { send({ type: 'logo' }); };
+  $('clear').onclick = function () { send({ type: 'clear' }); };
 
   var es = new EventSource('/api/events' + q);
   es.onopen = function () { setConn(true); };

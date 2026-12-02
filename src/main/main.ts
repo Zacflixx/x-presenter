@@ -23,6 +23,8 @@ let model: AppModel;
 let remote: RemoteServer | null = null;
 let operator: BrowserWindow | null = null;
 let projector: BrowserWindow | null = null;
+/** True while the projector shows in an ordinary window because its screen is missing. */
+let projectorWindowed = false;
 /** Where the projector should be. Kept while the screen is unplugged so it can come back. */
 let wanted: StoredProjector | null = null;
 let closingProjectorOnPurpose = false;
@@ -37,9 +39,11 @@ const newToken = (): string => randomBytes(12).toString('base64url');
 
 function displayInfo(d: Display, index: number): DisplayInfo {
   const primary = d.id === screen.getPrimaryDisplay().id;
+  const name = d.label && d.label.trim() !== '' ? d.label.trim() : `Display ${index + 1}`;
   return {
     id: d.id,
-    label: `Screen ${index + 1}${primary ? ' (main)' : ''}: ${d.bounds.width} x ${d.bounds.height}`,
+    label: `Display ${index + 1}${primary ? ' (main)' : ''} · ${name} · ${d.bounds.width} x ${d.bounds.height}`,
+    name,
     primary,
     x: d.bounds.x,
     y: d.bounds.y,
@@ -52,7 +56,7 @@ function displayList(): DisplayInfo[] {
   return screen.getAllDisplays().map(displayInfo);
 }
 
-/** Finds the saved screen again: by id first, then by identical position and size. */
+/** Finds a saved screen again: by id first, then by identical position and size. */
 function findDisplay(target: StoredProjector): Display | null {
   const all = screen.getAllDisplays();
   return (
@@ -79,10 +83,11 @@ function remoteInfo(): RemoteInfo {
 
 function projectorStatus(): ProjectorStatus {
   const open = projector !== null && !projector.isDestroyed();
+  const remembered = wanted ?? model.getSettings().projector;
   return {
     open,
-    displayId: wanted ? (findDisplay(wanted)?.id ?? wanted.id) : null,
-    waitingForScreen: !open && wanted !== null && findDisplay(wanted) === null
+    displayId: remembered ? (findDisplay(remembered)?.id ?? remembered.id) : null,
+    waitingForScreen: open && projectorWindowed
   };
 }
 
@@ -91,6 +96,7 @@ function snapshot(): AppSnapshot {
   const info = remoteInfo();
   lastRemoteUrl = info.url;
   return {
+    serviceTitle: parts.serviceTitle,
     songs: parts.songs,
     operator: parts.operator,
     displays: displayList(),
@@ -119,19 +125,48 @@ function locked(win: BrowserWindow): void {
   win.webContents.on('will-navigate', (event) => event.preventDefault());
 }
 
-function openProjector(display: Display): void {
+/**
+ * Puts the projector full-screen on `display`, or, if that screen is missing, in a normal
+ * window on the main screen so the output never simply disappears.
+ */
+function placeProjector(win: BrowserWindow, display: Display | null): void {
+  if (win.isDestroyed()) return;
+  if (display) {
+    projectorWindowed = false;
+    win.setTitle('X-Presenter projector');
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setFullScreen(false);
+    win.setBounds(display.bounds);
+    win.setFullScreen(true);
+  } else {
+    projectorWindowed = true;
+    win.setTitle('X-Presenter projector (chosen screen not found)');
+    win.setFullScreen(false);
+    win.setAlwaysOnTop(false);
+    const area = screen.getPrimaryDisplay().workArea;
+    win.setBounds({ x: area.x + 80, y: area.y + 80, width: 960, height: 540 });
+  }
+}
+
+function openProjector(display: Display | null): void {
   closeProjectorWindow();
-  wanted = { id: display.id, x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height };
-  model.setProjectorSetting(wanted);
+  if (display) {
+    wanted = {
+      id: display.id,
+      x: display.bounds.x,
+      y: display.bounds.y,
+      width: display.bounds.width,
+      height: display.bounds.height
+    };
+    model.setProjectorSetting(wanted);
+  }
 
   const win = new BrowserWindow({
-    x: display.bounds.x,
-    y: display.bounds.y,
-    width: display.bounds.width,
-    height: display.bounds.height,
+    width: 960,
+    height: 540,
     show: false,
-    frame: false,
-    resizable: false,
+    frame: true,
+    resizable: true,
     fullscreenable: true,
     backgroundColor: '#000000',
     autoHideMenuBar: true,
@@ -141,14 +176,13 @@ function openProjector(display: Display): void {
   projector = win;
   locked(win);
   win.setMenuBarVisibility(false);
-  win.setAlwaysOnTop(true, 'screen-saver');
   void win.loadFile(join(RENDERER_DIR, 'projector.html'));
 
   win.once('ready-to-show', () => {
-    win.setBounds(display.bounds);
+    placeProjector(win, display);
     win.show();
-    win.setFullScreen(true);
     pushProjector();
+    pushAll();
   });
 
   // If the page ever crashes or hangs, reload it at once rather than leaving the screen dead.
@@ -170,7 +204,6 @@ function openProjector(display: Display): void {
   });
 
   if (blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
-  pushAll();
 }
 
 function stopBlocker(): void {
@@ -186,6 +219,7 @@ function closeProjectorWindow(): void {
     projector.close();
   }
   projector = null;
+  projectorWindowed = false;
   stopBlocker();
 }
 
@@ -197,25 +231,22 @@ function maybeReopen(): void {
   if (reopenTimes.length >= MAX_AUTO_REOPENS_PER_MINUTE) return;
   reopenTimes.push(now);
   setTimeout(() => {
-    const display = wanted ? findDisplay(wanted) : null;
-    if (display && !projector) openProjector(display);
+    if (!wanted || projector) return;
+    openProjector(findDisplay(wanted));
   }, 500);
 }
 
+/** A screen was plugged in, unplugged or changed. Move the projector window, never drop it. */
 function onDisplaysChanged(): void {
   if (projector && !projector.isDestroyed() && wanted) {
     const display = findDisplay(wanted);
-    if (!display) {
-      // The projector screen was unplugged. Close the window; it returns when the screen does.
-      closeProjectorWindow();
-    } else if (!projector.isFullScreen() || projector.getBounds().x !== display.bounds.x) {
-      projector.setFullScreen(false);
-      projector.setBounds(display.bounds);
-      projector.setFullScreen(true);
+    if (display) {
+      if (projectorWindowed || !projector.isFullScreen() || projector.getBounds().x !== display.bounds.x) {
+        placeProjector(projector, display);
+      }
+    } else if (!projectorWindowed) {
+      placeProjector(projector, null);
     }
-  } else if (!projector && wanted) {
-    const display = findDisplay(wanted);
-    if (display) openProjector(display);
   }
   pushAll();
 }
@@ -224,11 +255,11 @@ function onDisplaysChanged(): void {
 
 function createOperator(): void {
   const win = new BrowserWindow({
-    width: 1360,
-    height: 860,
-    minWidth: 1000,
-    minHeight: 640,
-    backgroundColor: '#101114',
+    width: 1440,
+    height: 900,
+    minWidth: 1180,
+    minHeight: 720,
+    backgroundColor: '#0B1020',
     title: 'X-Presenter',
     autoHideMenuBar: true,
     webPreferences: { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, sandbox: false }
@@ -320,7 +351,6 @@ function registerIpc(): void {
   });
   ipcMain.on(CHANNELS.closeProjector, () => {
     wanted = null;
-    model.setProjectorSetting(null);
     closeProjectorWindow();
     pushAll();
   });

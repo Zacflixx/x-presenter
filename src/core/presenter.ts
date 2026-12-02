@@ -16,7 +16,17 @@ export type PresenterCommand =
   | { readonly type: 'prev' }
   | { readonly type: 'blank' }
   | { readonly type: 'logo' }
-  | { readonly type: 'jump'; readonly itemIndex: number; readonly sectionIndex: number };
+  /** Background only, no text. */
+  | { readonly type: 'clear' }
+  /** Show the selected slide (leave blank, logo or clear). */
+  | { readonly type: 'live' }
+  | {
+      readonly type: 'jump';
+      readonly itemIndex: number;
+      readonly sectionIndex: number;
+      /** Defaults to the first slide of the section. */
+      readonly slideIndex?: number;
+    };
 
 /** The service starts on the logo / welcome slide. */
 export function initialPresenter(): PresenterState {
@@ -89,13 +99,23 @@ export function applyPresenterCommand(
       return { ...state, mode: state.mode === 'blank' ? 'live' : 'blank' };
     case 'logo':
       return { ...state, mode: state.mode === 'logo' ? 'live' : 'logo' };
+    case 'clear':
+      return { ...state, mode: state.mode === 'clear' ? 'live' : 'clear' };
+    case 'live': {
+      if (state.mode === 'live') return state;
+      const frames = flattenFrames(setlist, lookup);
+      const frame = frames[frameIndexOf(frames, state.cursor)];
+      return frame ? { cursor: frame, mode: 'live' } : state;
+    }
     case 'jump': {
       const item = setlist[command.itemIndex];
       const song = item ? lookup(item.songId) : undefined;
       const section = song?.sections[command.sectionIndex];
       if (!section) return state;
+      const slideIndex = command.slideIndex ?? 0;
+      if (!section.slides[slideIndex]) return state;
       return {
-        cursor: { itemIndex: command.itemIndex, sectionIndex: command.sectionIndex, slideIndex: 0 },
+        cursor: { itemIndex: command.itemIndex, sectionIndex: command.sectionIndex, slideIndex },
         mode: 'live'
       };
     }
