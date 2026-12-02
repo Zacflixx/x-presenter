@@ -4,6 +4,7 @@ import type { AppAction, AudioProgress, EditableSong, MenuCommand, OutputName, X
 import type { PassageResult } from '../core/bible';
 import type { ReportRow } from '../core/licence';
 import type { FeedResult } from '../core/xalt';
+import type { Reply, XaltLibrarySong, XaltServiceSummary } from '../core/xaltApi';
 import type { AppSnapshot, AudioDevice, FollowStatus, AudioStatus, MediaRef, SetlistItem, ShareSource, ShareStatus, SlideView, StageView } from '../core/types';
 
 function subscribe<T>(channel: string, callback: (value: T) => void): () => void {
@@ -33,6 +34,13 @@ const api: XPApi = {
   onMenu: (callback) => subscribe<MenuCommand>(CHANNELS.menu, callback),
   fetchXalt: () => ipcRenderer.invoke(CHANNELS.fetchXalt) as Promise<FeedResult>,
   lookupBible:(reference) => ipcRenderer.invoke(CHANNELS.bibleLookup, reference) as Promise<PassageResult>,
+  xaltConnectStart: () => ipcRenderer.invoke(CHANNELS.xaltConnectStart) as Promise<void>,
+  xaltConnectCancel: () => ipcRenderer.invoke(CHANNELS.xaltConnectCancel) as Promise<void>,
+  xaltSignOut: () => ipcRenderer.invoke(CHANNELS.xaltSignOut) as Promise<void>,
+  xaltServices: () => ipcRenderer.invoke(CHANNELS.xaltServices) as Promise<Reply<readonly XaltServiceSummary[]>>,
+  xaltImportService: (id) => ipcRenderer.invoke(CHANNELS.xaltImportService, id) as Promise<Reply<string>>,
+  xaltSongs: () => ipcRenderer.invoke(CHANNELS.xaltSongs) as Promise<Reply<readonly XaltLibrarySong[]>>,
+  xaltAddSongs: (items, toService) => ipcRenderer.invoke(CHANNELS.xaltAddSongs, items, toService) as Promise<Reply<string>>,
   getLicenceReport: (from, to) => ipcRenderer.invoke(CHANNELS.getLicenceReport, from, to) as Promise<readonly ReportRow[]>,
   saveTextFile: (suggestedName, text) => ipcRenderer.invoke(CHANNELS.saveTextFile, suggestedName, text) as Promise<boolean>,
   listShareSources: () => ipcRenderer.invoke(CHANNELS.shareSources) as Promise<ShareSource[]>,

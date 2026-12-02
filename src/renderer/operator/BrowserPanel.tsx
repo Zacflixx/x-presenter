@@ -175,11 +175,11 @@ export function BrowserPanel({
             </button>
           </li>
           <li role="none">
-            <button type="button" className="trow folder" onClick={onOpenXalt} title="Bring this week's setlist in from Xalt">
+            <button type="button" className="trow folder" onClick={onOpenXalt} title="Bring setlists and songs in from Xalt">
               <Icon name="right" size={12} />
               <Icon name="note" size={14} />
               <span className="grow">Xalt setlist</span>
-              <span className="count">{snapshot.settings.xaltLink ? 'linked' : 'set up'}</span>
+              <span className="count">{snapshot.xaltConnect.connected ? 'signed in' : snapshot.settings.xaltLink ? 'linked' : 'set up'}</span>
             </button>
           </li>
           <Folder label="Announcements" open={open.announcements === true} onToggle={() => toggle('announcements')}>

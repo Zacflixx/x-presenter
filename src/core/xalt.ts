@@ -76,6 +76,11 @@ function parseSong(value: unknown): XaltSong | null {
   };
 }
 
+/** Checks one song as sent by Xalt, or one that came back from the screens. Null if it is not usable. */
+export function cleanXaltSong(value: unknown): XaltSong | null {
+  return parseSong(value);
+}
+
 function parseEntry(value: unknown): XaltEntry | null {
   if (!isRecord(value)) return null;
   const kind = value['kind'];

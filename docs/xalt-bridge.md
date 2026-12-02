@@ -79,3 +79,13 @@ X-Presenter:
 5. If X-Presenter is already running, the window is brought forward and no second copy opens.
 
 Only the installed app registers the protocol (the installer does it, and the app also asserts it for the current user when packaged). A development run (`npm run dev`) does not, so it never takes the link from the installed copy. To test in development, start it with the URL as an argument: `npx electron . "xpresenter://xalt?link=..."`.
+
+## Sign in with Xalt (API)
+
+A second way in, in addition to the private link. Contract: `docs/xalt-api.md`.
+
+- X-Presenter asks Xalt for a pairing code (`/api/presenter/connect/start`), shows it big, and opens the Xalt approval page in the default browser. The page address is checked first: https, `xaltteams.com` or `www.xaltteams.com`, path `/app/connect`, nothing else.
+- It polls `/connect/claim` every 2.5 seconds until the code expires. The secret stays in memory only. On approval the key is stored in `xalt-connection.json` in the app folder, encrypted with Electron safeStorage (the Windows account) when available, otherwise as plain text in that folder. It is never in `library.json`, the snapshot, the screens or any log.
+- All calls are made by the main process with `Authorization: Bearer`, no redirects, 15 second timeout, 4 MB cap. A 401 forgets the key at once and asks to sign in again. A 503 or an outage does not sign you out.
+- The screens only ever see whether it is connected, the computer name, and the code.
+- Services: list, then one service in the link-feed shape, built by the same builder as the link import. Songs: the library list, then each ticked song fetched with its chart (optionally in a chosen key) and added by title, never overwriting an existing song.

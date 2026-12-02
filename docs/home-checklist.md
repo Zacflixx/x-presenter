@@ -60,6 +60,13 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] Turn the device's Wi-Fi off and on: it goes black with "Reconnecting", then returns by itself.
 - [ ] The Stage screen link shows the big current slide, next slide and clocks.
 
+## Sign in with Xalt (installed app, real Xalt account)
+- [ ] File, Xalt setlist, Sign in with Xalt: a big code shows and your browser opens the Xalt page. The code matches. Allow. The window shows Signed in as this computer.
+- [ ] Xalt, Your profile, Connected apps lists this computer. Disconnect it there: the next Refresh in X-Presenter says to sign in again.
+- [ ] Services tab lists your services, past ones dimmed. Import setlist builds the right service. Import it again: no copy.
+- [ ] Songs tab: search works. Tick two songs, pick a key for one, Add to this service: they appear with chords in that key. A song with no chart is greyed out.
+- [ ] Sign out, close and reopen X-Presenter: it stays signed out. Sign in, close and reopen: it stays signed in.
+
 ## Xalt bridge (needs a real link)
 - [ ] Xalt: Your profile, X-Presenter link, Get my link. Paste it in File, Xalt setlist, Save and fetch.
 - [ ] Upcoming services are listed. Open one: the right songs, keys and cue notes appear and match Xalt.

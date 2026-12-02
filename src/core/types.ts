@@ -1,4 +1,5 @@
 // Shared types. Pure TypeScript: no Electron or React imports anywhere in src/core.
+import type { XaltConnectInfo } from './xaltApi';
 
 export type SectionKind =
   | 'verse'
@@ -490,6 +491,8 @@ export interface AppSettings {
 }
 
 export interface AppSnapshot {
+  /** Whether this computer is signed in to Xalt, and the code to show while it is signing in. */
+  readonly xaltConnect: XaltConnectInfo;
   readonly follow: FollowInfo;
   readonly audio: AudioState | null;
   readonly activePropId: string | null;

@@ -46,6 +46,13 @@ To run from the project folder instead: open PowerShell there, run `npm install`
 
 ## 6. Bring the setlist in from Xalt
 
+**Easiest: sign in once.** File, Xalt setlist, then **Sign in with Xalt**. A code appears and a Xalt page opens in your browser. Sign in there if asked, check the code matches, and press **Allow**. X-Presenter then lists all your services (60 days back to 120 ahead) and your church song library.
+- **Services tab:** press **Import setlist**. Importing the same service again rebuilds it instead of copying it.
+- **Songs tab:** search, tick songs (choose a key if you want), then **Add to library** or **Add to this service**. Songs you already have are never overwritten.
+- **Sign out** forgets the key on this computer. You can also Disconnect it in Xalt under Your profile, Connected apps. X-Presenter only reads: it cannot change anything in Xalt. The key is kept encrypted with your Windows account where possible. The computer name sent to Xalt is "X-Presenter on <your computer name>".
+
+**Or use a private link** (below, or the Or use a link tab).
+
 1. In Xalt open **Your profile**, then **X-Presenter link**, then **Get my X-Presenter link**. It is shown once. Copy it. Do not share it: anyone with it can read your setlists.
 2. In X-Presenter: File, **Xalt setlist**. Paste the link and press **Save and fetch**.
 3. Easier: in Xalt press **Open in X-Presenter** (Your profile) or **Send to X-Presenter** (a service page). X-Presenter asks once to connect, then fetches. This needs the installed app. The first time, make a new link in Xalt.

@@ -1,7 +1,8 @@
 import type { PassageResult } from './bible';
 import type { ReportRow } from './licence';
 import type { PresenterCommand } from './presenter';
-import type { FeedResult, XaltService } from './xalt';
+import type { FeedResult, XaltService, XaltSong } from './xalt';
+import type { Reply, XaltLibrarySong, XaltServiceSummary } from './xaltApi';
 import type {
   AppSnapshot,
   AudioDevice,
@@ -41,6 +42,13 @@ export const CHANNELS = {
   menu: 'xp:menu',
   bibleLookup: 'xp:bible-lookup',
   getLicenceReport: 'xp:get-licence-report',
+  xaltConnectStart: 'xp:xalt-connect-start',
+  xaltConnectCancel: 'xp:xalt-connect-cancel',
+  xaltSignOut: 'xp:xalt-sign-out',
+  xaltServices: 'xp:xalt-services',
+  xaltImportService: 'xp:xalt-import-service',
+  xaltSongs: 'xp:xalt-songs',
+  xaltAddSongs: 'xp:xalt-add-songs',
   saveTextFile: 'xp:save-text-file',
   shareSources: 'xp:share-sources',
   pickAudio: 'xp:pick-audio',
@@ -117,6 +125,8 @@ export type AppAction =
   | { readonly type: 'xalt/link'; readonly link: string | null }
   /** Build a service from a setlist fetched from Xalt. */
   | { readonly type: 'xalt/import'; readonly service: XaltService }
+  /** Add songs from the Xalt library to this computer's library, and to the open service when `toService` is true. */
+  | { readonly type: 'xalt/songs'; readonly songs: readonly XaltSong[]; readonly toService: boolean }
   /** Switch Follow along on or off. */
   | { readonly type: 'follow/set'; readonly on: boolean }
   | { readonly type: 'service/title'; readonly title: string }
@@ -199,6 +209,17 @@ export interface XPApi {
   onMenu(callback: (command: MenuCommand) => void): () => void;
   /** Looks up a Bible passage such as "Psalm 46:1-3" in the bundled World English Bible. */
   lookupBible(reference: string): Promise<PassageResult>;
+  /** Sign in with Xalt: shows a code and opens Xalt in the browser. Progress arrives in the snapshot. */
+  xaltConnectStart(): Promise<void>;
+  xaltConnectCancel(): Promise<void>;
+  /** Forget the key on this computer. */
+  xaltSignOut(): Promise<void>;
+  xaltServices(): Promise<Reply<readonly XaltServiceSummary[]>>;
+  /** Builds (or rebuilds) a service from Xalt. The reply says what happened. */
+  xaltImportService(id: string): Promise<Reply<string>>;
+  xaltSongs(): Promise<Reply<readonly XaltLibrarySong[]>>;
+  /** Adds songs to the library, each optionally moved into a key, and to the open service when asked. */
+  xaltAddSongs(items: readonly { readonly id: string; readonly key: string | null }[], toService: boolean): Promise<Reply<string>>;
   /** The songs shown between two days (YYYY-MM-DD, inclusive), for the licence report. */
   getLicenceReport(from: string, to: string): Promise<readonly ReportRow[]>;
   /** Asks where to save, then writes a text file. Resolves true when it was saved. */

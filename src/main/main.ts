@@ -2,11 +2,17 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
-import { networkInterfaces } from 'node:os';
+import { hostname, networkInterfaces } from 'node:os';
 import { basename, extname, join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, screen, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, safeStorage, screen, session, shell } from 'electron';
 import { fetchXaltFeed } from './xaltFeed';
-import { parseConnectUrl } from '../core/xalt';
+import { parseConnectUrl, songKey } from '../core/xalt';
+import type { XaltSong } from '../core/xalt';
+import type { Reply } from '../core/xaltApi';
+import { NOT_CONNECTED } from '../core/xaltApi';
+import { XaltApi } from './xaltApi';
+import { XaltConnect } from './xaltConnect';
+import { TokenStore } from './tokenStore';
 import type { FeedResult } from '../core/xalt';
 import type { Display } from 'electron';
 import { CHANNELS } from '../core/ipc';
@@ -51,6 +57,8 @@ let audioHost: AudioHost;
 let followHost: FollowHost;
 let stage: OutputWindow;
 let notice: string | null = null;
+/** Sign in with Xalt. Created at start-up. */
+let xaltConnect: XaltConnect | null = null;
 /** Why the last capture request was refused, to put in the message the operator sees. */
 let shareRefusal: string | null = null;
 let lastRemoteUrl: string | null = null;
@@ -99,6 +107,7 @@ function snapshot(): AppSnapshot {
   const info = remoteInfo();
   lastRemoteUrl = info.url;
   return {
+    xaltConnect: xaltConnect?.status() ?? NOT_CONNECTED,
     follow: parts.follow,
     audio: parts.audio,
     activePropId: parts.activePropId,
@@ -368,6 +377,7 @@ function registerIpc(): void {
     if (link === null) return { ok: false, message: 'Paste the link from Xalt first.' };
     return fetchXaltFeed(link, (url, init) => net.fetch(url, init));
   });
+  registerXaltIpc();
   ipcMain.handle(CHANNELS.getLicenceReport, (_e, from: unknown, to: unknown) => model.licenceReport(from, to));
   ipcMain.handle(CHANNELS.saveTextFile, async (_e, name: unknown, text: unknown): Promise<boolean> => {
     if (typeof name !== 'string' || typeof text !== 'string' || text.length > 2_000_000) return false;
@@ -511,6 +521,68 @@ function makeOutputs(): void {
   });
 }
 
+// ---------- Sign in with Xalt ----------
+
+function registerXaltIpc(): void {
+  const none = (): Reply<never> => ({ ok: false, message: 'Sign in with Xalt first.' });
+  ipcMain.handle(CHANNELS.xaltConnectStart, async () => {
+    await xaltConnect?.startPairing();
+  });
+  ipcMain.handle(CHANNELS.xaltConnectCancel, () => xaltConnect?.cancel());
+  ipcMain.handle(CHANNELS.xaltSignOut, () => xaltConnect?.signOut());
+  ipcMain.handle(CHANNELS.xaltServices, async (): Promise<Reply<unknown>> => {
+    if (!xaltConnect) return none();
+    const api = xaltApi;
+    const result = await xaltConnect.withKey((token) => api.services(token));
+    return result.ok ? { ok: true, value: result.value } : { ok: false, message: result.message };
+  });
+  ipcMain.handle(CHANNELS.xaltSongs, async (): Promise<Reply<unknown>> => {
+    if (!xaltConnect) return none();
+    const api = xaltApi;
+    const result = await xaltConnect.withKey((token) => api.songs(token));
+    return result.ok ? { ok: true, value: result.value } : { ok: false, message: result.message };
+  });
+  ipcMain.handle(CHANNELS.xaltImportService, async (_e, id: unknown): Promise<Reply<string>> => {
+    if (!xaltConnect || typeof id !== 'string') return none();
+    const api = xaltApi;
+    const result = await xaltConnect.withKey((token) => api.service(token, id));
+    if (!result.ok) return { ok: false, message: result.message };
+    const problem = model.dispatch({ type: 'xalt/import', service: result.value });
+    pushAll();
+    return problem === null ? { ok: true, value: `Built "${result.value.title}" from Xalt.` } : { ok: false, message: problem };
+  });
+  ipcMain.handle(CHANNELS.xaltAddSongs, async (_e, items: unknown, toService: unknown): Promise<Reply<string>> => {
+    if (!xaltConnect || !Array.isArray(items) || items.length === 0 || items.length > 50) return none();
+    const api = xaltApi;
+    const wanted = items.flatMap((i: unknown) => {
+      const r = typeof i === 'object' && i !== null ? (i as Record<string, unknown>) : {};
+      return typeof r['id'] === 'string' ? [{ id: r['id'], key: typeof r['key'] === 'string' ? r['key'] : null }] : [];
+    });
+    const songs: XaltSong[] = [];
+    let missed = 0;
+    for (const w of wanted) {
+      const result = await xaltConnect.withKey((token) => api.song(token, w.id, w.key));
+      if (result.ok) songs.push(result.value);
+      else if (result.kind === 'unauthorized') return { ok: false, message: result.message };
+      else missed++;
+    }
+    if (songs.length === 0) return { ok: false, message: missed > 0 ? 'Xalt could not give those songs. Try again in a moment.' : 'Nothing to add.' };
+    const have = new Set(model.snapshot().songs.map((s) => songKey(s.title)));
+    const already = songs.filter((s) => have.has(songKey(s.title))).length;
+    const problem = model.dispatch({ type: 'xalt/songs', songs, toService: toService === true });
+    pushAll();
+    if (problem !== null) return { ok: false, message: problem };
+    const fresh = songs.length - already;
+    const parts = [`${fresh} added to the library`];
+    if (already > 0) parts.push(`${already} already in the library, kept as they are`);
+    if (toService === true) parts.push('all put in this service');
+    if (missed > 0) parts.push(`${missed} could not be fetched`);
+    return { ok: true, value: `${parts.join(', ')}.` };
+  });
+}
+
+let xaltApi: XaltApi = new XaltApi((url, init) => net.fetch(url, init));
+
 // ---------- one-click connect from Xalt (xpresenter://xalt?link=...) ----------
 
 const PROTOCOL = 'xpresenter';
@@ -652,6 +724,21 @@ if (!app.requestSingleInstanceLock()) {
         shareRefusal = reason;
       }
     });
+    xaltApi = new XaltApi((url, init) => net.fetch(url, init));
+    xaltConnect = new XaltConnect({
+      api: xaltApi,
+      store: new TokenStore(join(app.getPath('userData'), 'xalt-connection.json'), {
+        available: () => safeStorage.isEncryptionAvailable(),
+        encrypt: (text) => safeStorage.encryptString(text),
+        decrypt: (data) => safeStorage.decryptString(data)
+      }),
+      // Only ever called with a checked Xalt address.
+      openExternal: (url) => void shell.openExternal(url).catch(() => undefined),
+      deviceName: () => `X-Presenter on ${hostname().replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 40) || 'this computer'}`,
+      now: () => Date.now(),
+      scheduler: { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
+      onChange: pushAll
+    });
     registerIpc();
     await startRemote();
     createOperator();
@@ -680,6 +767,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => {
+    xaltConnect?.dispose();
     followHost?.destroy();
     model?.flush();
     void remote?.stop();

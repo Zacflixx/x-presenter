@@ -7,7 +7,7 @@ import { hear as hearSpeech, START_FOLLOW } from '../core/follow';
 import { addUsage, buildReport, isDay } from '../core/licence';
 import type { ReportRow } from '../core/licence';
 import type { FollowState } from '../core/follow';
-import { checkLink, maskLink, parseFeed, planService, songKey, XALT_FEED_VERSION } from '../core/xalt';
+import { checkLink, cleanXaltSong, maskLink, parseFeed, planService, songKey, songSource, XALT_FEED_VERSION } from '../core/xalt';
 import type { XaltService } from '../core/xalt';
 import { applyPresenterCommand, followWindow, initialPresenter, lyricVocabulary, reconcile } from '../core/presenter';
 import type { PresenterState } from '../core/presenter';
@@ -139,6 +139,7 @@ function isUndoable(action: AppAction): boolean {
     case 'item/update':
     case 'item/slideMove':
     case 'item/slideReset':
+    case 'xalt/songs':
     case 'item/slideDuplicate':
     case 'item/slideRemove':
     case 'setlist/duplicate':
@@ -659,6 +660,9 @@ export class AppModel {
       case 'xalt/import':
         problem = this.importXalt(action.service);
         break;
+      case 'xalt/songs':
+        problem = this.addXaltSongs(action.songs, action.toService === true);
+        break;
       case 'prop/save': {
         const id = action.prop.id !== '' && this.settings.props.some((p) => p.id === action.prop.id) ? action.prop.id : this.deps.newId();
         const clean = cleanProp(action.prop, id, isPictureName);
@@ -872,6 +876,34 @@ export class AppModel {
     }
     if (items.length === 0) return 'None of the songs in that service had words to show.';
     this.setItems(items);
+    return null;
+  }
+
+  /**
+   * Adds songs from the Xalt library. A song already in the library (same title) is kept exactly as it is and never
+   * overwritten. With `toService`, every one of them is also added to the open service.
+   */
+  private addXaltSongs(raw: readonly unknown[], toService: boolean): string | null {
+    if (!Array.isArray(raw) || raw.length > 200) return 'That is too many songs to add at once.';
+    let items: SetlistItem[] = [...this.items()];
+    let added = 0;
+    for (const entry of raw) {
+      const song = cleanXaltSong(entry);
+      if (!song) continue;
+      const wanted = songKey(song.title);
+      let songId = [...this.songs.values()].find((s) => songKey(s.title) === wanted)?.id;
+      if (songId === undefined) {
+        const source = songSource(song);
+        if (parseSong(source, { title: song.title }).sections.length === 0) continue;
+        songId = this.deps.newId();
+        this.putSong(songId, song.title, source);
+      }
+      added++;
+      if (toService) items = addSong(items, songId, this.deps.newId());
+    }
+    if (added === 0) return 'None of those songs had words to add.';
+    if (toService) this.setItems(items);
+    else this.afterItemsChange();
     return null;
   }
 

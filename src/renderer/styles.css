@@ -382,3 +382,9 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .tb.warn { background: transparent; border-color: var(--gold); color: var(--gold); }
+
+/* ---------- Sign in with Xalt ---------- */
+.xalt-code { font-size: 44px; font-weight: 700; letter-spacing: 0.18em; font-variant-numeric: tabular-nums; padding: 8px 20px; border: 2px solid var(--accent); border-radius: 6px; background: var(--line-dark); color: var(--text); user-select: all; }
+.xalt-list { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow: auto; }
+.xalt-list > li { padding: 4px 6px; border-radius: 3px; background: var(--area); }
+.xalt-list > li.past { opacity: 0.6; }
