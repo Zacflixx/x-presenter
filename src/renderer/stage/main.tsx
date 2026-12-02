@@ -23,7 +23,8 @@ const MODE_NOTE: Record<StageView['mode'], string | null> = {
   live: null,
   blank: 'Main screen is BLANK',
   logo: 'Main screen shows the WELCOME slide',
-  clear: 'Main screen text is CLEARED'
+  clear: 'Main screen text is CLEARED',
+  share: 'Main screen shows a SHARED screen'
 };
 
 function useNow(): number {

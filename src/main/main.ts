@@ -15,6 +15,7 @@ import { buildRemoteUrl, pickLanAddress } from '../core/remote';
 import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, MediaRef, RemoteInfo } from '../core/types';
 import { findPassage } from './bible';
+import { installShareHandler, listShareSources, webContentsOfFrame } from './share';
 import { importImage, importVideo, MEDIA_EXTENSIONS } from './media';
 import { buildMenu } from './menu';
 import { AppModel } from './model';
@@ -82,6 +83,7 @@ function snapshot(): AppSnapshot {
   const info = remoteInfo();
   lastRemoteUrl = info.url;
   return {
+    share: parts.share,
     timers: parts.timers,
     activeMessageId: parts.activeMessageId,
     canUndo: parts.canUndo,
@@ -143,6 +145,7 @@ function pushAll(): void {
     updateMenu(snap);
   }
   projector?.push();
+  projector?.send(CHANNELS.shareStatus, model.shareStatus());
   stage?.push();
   remote?.broadcast();
 }
@@ -288,6 +291,16 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.importFiles, () => importFiles());
   ipcMain.handle(CHANNELS.pickImage, () => pickImage());
   ipcMain.handle(CHANNELS.pickVideo, () => pickVideo());
+  ipcMain.handle(CHANNELS.shareSources, async () => {
+    try {
+      const open = projector.status();
+      return await listShareSources({ projectorDisplayId: open.open ? open.displayId : null, ownTitles: ['X-Presenter'] });
+    } catch (error) {
+      console.error('Could not list screens and windows', error);
+      return [];
+    }
+  });
+  ipcMain.handle(CHANNELS.getShareStatus, () => model.shareStatus());
   ipcMain.handle(CHANNELS.bibleLookup, (_e, reference: unknown) =>
     typeof reference === 'string' && reference.length <= 100 ? findPassage(reference) : { ok: false, error: 'Type a reference, for example John 3:16.' }
   );
@@ -417,7 +430,9 @@ if (!app.requestSingleInstanceLock()) {
   process.on('unhandledRejection', (reason) => console.error('Unhandled rejection', reason));
 
   void app.whenReady().then(async () => {
-    session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    // Nothing may use the camera, microphone or screen, except the projector page capturing the screen the operator chose.
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback((permission as string) === 'display-capture' && projector.ownsWebContents(wc)));
+    session.defaultSession.setPermissionCheckHandler((wc, permission) => (permission as string) === 'display-capture' && projector.ownsWebContents(wc));
     mediaDir = join(app.getPath('userData'), 'media');
     registerMedia();
 
@@ -428,6 +443,10 @@ if (!app.requestSingleInstanceLock()) {
       pushAll
     );
     makeOutputs();
+    installShareHandler(session.defaultSession, {
+      getShare: () => model.shareStatus().share,
+      isProjectorFrame: (frame) => projector.ownsWebContents(webContentsOfFrame(frame))
+    });
     registerIpc();
     await startRemote();
     createOperator();

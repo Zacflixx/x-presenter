@@ -32,6 +32,7 @@ Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, test
 - Chords: ChordPro chords are kept as positions over the lyrics. The Chords toggle shows them above the words on the stage display only. The main screen and the phone never show chords.
 - Scripture: the World English Bible (public domain worldwide; the KJV is Crown copyright in the UK, so it is not used). A passage is added as a Reading item, so it behaves like any other reading. The classic WEB edition uses "Yahweh" where other translations say "LORD".
 - Video loops: MP4 (H.264) or WebM, copied into the media folder, checked by playing five frames in a hidden page, which also gives a poster frame and the brightest area. The dark layer is worked out from that brightest frame, so text stays AA. Only the real projector plays the video; thumbnails and previews use the poster frame. If a video cannot play, the poster stays.
+- Share: the operator can show a whole screen or one window (for example a Chrome window playing a video) on the projector, with or without the computer's sound. The capture runs inside the projector page, using Electron's own screen capture and Windows system-audio loopback. Only the projector page may capture, and only the source the operator chose. The sound is captured and muted on the computer itself, then played back by the projector page at the chosen volume, so there is no echo. Blank, Logo and Clear always cover a share (and silence it) while the capture keeps running underneath, so showing it again is instant. If the shared window closes or cannot be captured, the share stops, the slides come back and a message says why. The projector's own screen and X-Presenter's windows cannot be chosen. A share is never saved: it does not survive a restart. A browser tab can only be shared as its whole Chrome window (drag the tab out into its own window); copy-protected (DRM) video captures as black.
 - Stability: the model has randomised stress tests (thousands of random actions, checking every view and that the saved file loads back the same), the parsers have fuzz tests, and every window has a safety net. A page error shows black and retries by itself on the projector and stage display, and offers Reload in the operator window.
 - Phone remote needs a secret token in the address (and QR code).
 - Projector and stage display reliability (same code for both): reload on crash or hang, reopen if closed by accident (max 3 times a minute), block display sleep while open, remember their screen, and drop into a normal window if the screen is unplugged, going back to full-screen when it returns.
@@ -45,14 +46,15 @@ Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, test
 4. Packaging with electron-builder, with the app icon. Done (unsigned).
 5. Welcome slide, other item types, backgrounds, saved services, stage display. Done.
 6. r2 re-skin, countdown and messages, drag reorder, undo and redo, importers. Done.
-7. Reflow, chords on the stage display, Scripture, video loop backgrounds, stability tests and safety nets. Done (this session).
+7. Reflow, chords on the stage display, Scripture, video loop backgrounds, stability tests and safety nets. Done.
+8. Share a screen or window, with computer sound, onto the projector. Done (this session).
 Later: Xalt bridge (on hold until the app is proven stable), audio, props, ProPresenter importer, chord transposing.
 
 ## Status
 
 Last updated: 2 Dec 2026.
 
-- Lint, typecheck and 154 tests pass, including randomised stress tests of the model (7,500 random actions across 5 seeds) and of the parsers, which found and fixed three real bugs (a malformed background reset the default; reading text lost leading punctuation; abbreviations like "e.g." gained a space). Production build and installer build work, and the packaged app starts.
+- Lint, typecheck and 165 tests pass, including randomised stress tests of the model (7,500 random actions across 5 seeds) and of the parsers, which found and fixed three real bugs (a malformed background reset the default; reading text lost leading punctuation; abbreviations like "e.g." gained a space). Production build and installer build work, and the packaged app starts.
 - Checked by script against the running app (no real screens used): the r2 layout at 1440 x 900 with a mixed service, thumbnails over backgrounds, countdown running, quick message on the projector view, Alt + arrow reordering of slides and playlist items, undo, the Messages dialog, and the stage display and projector pages in hidden windows. The exe icon was extracted and checked.
 - Also checked by script this session: Bible lookups in the real and the packaged app, the Scripture dialog, a generated WebM imported and played through the app's media address with seeking, bad video files refused and cleaned up, the chords view on the stage display, and the projector recovering by itself from a deliberately broken slide.
 - NOT yet checked on real hardware: the projector on a second screen, the stage display on a third screen, unplug and replug, a real phone and the QR scan, drag with a real mouse, picture backgrounds through a real projector, importing real OpenLP and FreeShow files, the Windows firewall prompt. Zac tests these at home (list below).
@@ -97,6 +99,7 @@ Built
 - Chords toggle: chords above the words on the stage display (ChordPro songs)
 - Scripture: World English Bible search by reference (book names, abbreviations, ranges, lists, cross-chapter), added as a Reading
 - Video loops (MP4, WebM): import, poster frame, automatic contrast, plays on the projector, shown in the media bin and the background picker
+- Share a screen or window onto the projector with computer sound (Share tab in the bin, S key, toolbar button); Blank, Logo and Clear always cover it; falls back to the slides if the source closes
 - Safety nets: error boundaries on every window, randomised stress tests, defensive loading of saved data
 - Installer: `npm run dist` makes `release/X-Presenter-Setup-0.0.1.exe` (per-user, no admin, unsigned so SmartScreen warns: More info, then Run anyway)
 

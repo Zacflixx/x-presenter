@@ -1,4 +1,4 @@
-﻿import { DEFAULT_WELCOME, welcomeLines } from './decks';
+import { DEFAULT_WELCOME, welcomeLines } from './decks';
 import { shortLabel } from './labels';
 import { formatCountdown } from './timers';
 import { flattenFrames } from './presenter';
@@ -32,9 +32,11 @@ export interface ViewExtras {
   readonly timers: Readonly<Record<string, number>>;
   /** A quick message shown over the slides, or null. */
   readonly message: string | null;
+  /** The shared screen or window, or null when nothing is being shared. */
+  readonly share: { readonly name: string; readonly audio: boolean } | null;
 }
 
-export const DEFAULT_EXTRAS: ViewExtras = { welcome: DEFAULT_WELCOME, defaultBackground: DEFAULT_BACKGROUND, timers: {}, message: null };
+export const DEFAULT_EXTRAS: ViewExtras = { welcome: DEFAULT_WELCOME, defaultBackground: DEFAULT_BACKGROUND, timers: {}, message: null, share: null };
 
 /** The lines of a slide. A countdown slide shows the time left on its first line. */
 function linesOf(slide: { lines: readonly string[]; timer?: boolean }, item: SetlistItem, extras: ViewExtras): readonly string[] {
@@ -97,6 +99,8 @@ export function buildProjectorView(
   extras: ViewExtras = DEFAULT_EXTRAS
 ): SlideView {
   if (state.mode === 'blank') return { kind: 'blank' };
+  // Blank, logo and clear always win over a share. If nothing is being shared, the mode falls through to the slide.
+  if (state.mode === 'share' && extras.share) return { kind: 'share', name: extras.share.name, audio: extras.share.audio };
   const frames = flattenFrames(setlist, lookup);
   const frame = frames.find((f) => sameFrame(f, state.cursor));
   const lyrics = frameToLyrics(frame, setlist, lookup, extras);

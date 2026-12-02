@@ -97,6 +97,18 @@ function TextWithPicture({
  */
 export function Stage({ view, onFit, animate = false }: StageProps): React.JSX.Element {
   if (view.kind === 'blank') return <div className="stage stage-blank" />;
+  // On the real projector the live picture is drawn on top by the share layer. Elsewhere this card says what is being shared.
+  if (view.kind === 'share') {
+    return animate ? (
+      <div className="stage stage-blank" />
+    ) : (
+      <div className="stage stage-share">
+        <span>Sharing</span>
+        <strong>{view.name}</strong>
+        <span>{view.audio ? 'with computer sound' : 'picture only'}</span>
+      </div>
+    );
+  }
   if (view.kind === 'clear') return <Frame style={view.style} message={view.message} animate={animate} />;
   if (view.kind === 'logo') {
     return (

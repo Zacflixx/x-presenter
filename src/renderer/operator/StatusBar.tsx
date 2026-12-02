@@ -12,6 +12,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ['←', 'PgUp'], action: 'Previous slide', short: 'Previous' },
   { keys: ['B'], action: 'Blank the screen (black)', short: 'Blank' },
   { keys: ['L'], action: 'Show the logo / welcome slide', short: 'Logo' },
+  { keys: ['S'], action: 'Show or hide the shared screen or window (opens the Share tab if nothing is shared yet)' },
   { keys: ['C', 'Esc', 'F1', 'F2'], action: 'Clear the text, keep the background (press again to bring it back)', short: 'Clear' },
   { keys: ['1–9'], action: 'Jump to section 1 to 9 of this item', short: 'Jump to section' },
   { keys: ['Ctrl', 'K'], action: 'Search songs', short: 'Search' },

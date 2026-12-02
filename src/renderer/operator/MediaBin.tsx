@@ -4,8 +4,9 @@ import { BUILT_IN_BACKGROUNDS, sameBackground, styleFor } from '../../core/style
 import type { AppSnapshot, Background } from '../../core/types';
 import { mediaUrl } from '../shared/Stage';
 import { Icon } from './Icons';
+import { SharePanel } from './SharePanel';
 
-type Tab = 'backgrounds' | 'media' | 'audio' | 'props';
+type Tab = 'backgrounds' | 'media' | 'audio' | 'props' | 'share';
 
 interface MediaBinProps {
   readonly snapshot: AppSnapshot;
@@ -20,7 +21,8 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
   { id: 'backgrounds', label: 'Backgrounds' },
   { id: 'media', label: 'Media' },
   { id: 'audio', label: 'Audio' },
-  { id: 'props', label: 'Props' }
+  { id: 'props', label: 'Props' },
+  { id: 'share', label: 'Share' }
 ];
 
 /** The strip along the bottom: built-in gradients and the pictures you have imported. */
@@ -62,10 +64,16 @@ export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): Rea
           </button>
         ))}
         <span className="spacer" />
-        <span className="muted2 bin-note" role="status">
-          {notice ?? 'Click to apply to the current item. Shift + click for the default.'}
-        </span>
-        <span className="muted2">{count} items</span>
+        {tab === 'share' ? (
+          <span className="muted2 bin-note">Screens and windows on this computer</span>
+        ) : (
+          <>
+            <span className="muted2 bin-note" role="status">
+              {notice ?? 'Click to apply to the current item. Shift + click for the default.'}
+            </span>
+            <span className="muted2">{count} items</span>
+          </>
+        )}
       </div>
 
       {tab === 'backgrounds' ? (
@@ -159,6 +167,8 @@ export function MediaBin({ snapshot, dispatch, tab, onTab }: MediaBinProps): Rea
           <li className="bin-hint muted2">Click a picture to use it as the welcome slide picture. Video loops are not supported yet.</li>
         </ul>
       ) : null}
+
+      {tab === 'share' ? <SharePanel snapshot={snapshot} dispatch={dispatch} /> : null}
 
       {tab === 'audio' || tab === 'props' ? (
         <p className="bin-empty muted2">{tab === 'audio' ? 'Audio playback' : 'Props'} is not available yet.</p>

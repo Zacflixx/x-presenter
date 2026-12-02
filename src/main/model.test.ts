@@ -539,6 +539,80 @@ describe('AppModel: video loops', () => {
     expect(migrated?.settings.media).toEqual([{ kind: 'image', file: 'old-1.png', name: 'Old', maxLuminance: 0.4 }]);
   });
 });
+describe('AppModel: sharing a screen or window', () => {
+  const start = { type: 'share/start', sourceId: 'window:55:0', name: ' Hymn video - Chrome ', audio: true } as const;
+
+  it('starts a share, takes it, and lets the audience screen go back to the slide', () => {
+    const { model } = makeModel();
+    expect(model.shareStatus()).toEqual({ share: null, showing: false });
+    expect(model.dispatch(start)).toBeNull();
+    expect(model.shareStatus()).toMatchObject({ showing: true, share: { name: 'Hymn video - Chrome', audio: true, volume: 0.8 } });
+    expect(model.projectorView()).toEqual({ kind: 'share', name: 'Hymn video - Chrome', audio: true });
+    expect(model.snapshot().operator.mode).toBe('share');
+
+    model.dispatch({ type: 'share/toggle' }); // hide it, keep it running
+    expect(model.shareStatus().showing).toBe(false);
+    expect(model.projectorView().kind).not.toBe('share');
+    expect(model.shareStatus().share).not.toBeNull();
+    model.dispatch({ type: 'share/toggle' });
+    expect(model.projectorView().kind).toBe('share');
+  });
+
+  it('lets blank, logo and clear cover the share, and next moves on to the slides', () => {
+    const { model } = makeModel();
+    model.dispatch(start);
+    for (const cover of ['blank', 'logo', 'clear'] as const) {
+      model.dispatch({ type: cover });
+      expect(model.projectorView().kind, cover).toBe(cover);
+      expect(model.shareStatus().showing, cover).toBe(false);
+      expect(model.shareStatus().share, cover).not.toBeNull(); // the capture keeps running underneath
+      model.dispatch({ type: 'share/toggle' }); // take it again
+      expect(model.projectorView().kind, cover).toBe('share');
+    }
+    model.dispatch({ type: 'next' });
+    expect(model.projectorView().kind).toBe('lyrics');
+    expect(model.shareStatus().share).not.toBeNull();
+  });
+
+  it('stops cleanly, and an ended capture puts the slide back with a message', () => {
+    const { model } = makeModel();
+    model.dispatch(start);
+    model.dispatch({ type: 'share/stop' });
+    expect(model.shareStatus()).toEqual({ share: null, showing: false });
+    expect(model.snapshot().operator.mode).toBe('live');
+
+    model.dispatch(start);
+    const problem = model.dispatch({ type: 'share/ended', reason: 'The shared window was closed.' });
+    expect(problem).toBe('The shared window was closed.');
+    expect(model.shareStatus().share).toBeNull();
+    expect(model.projectorView().kind).not.toBe('share');
+    expect(model.dispatch({ type: 'share/ended', reason: '  ' })).toBe('The shared screen ended.');
+  });
+
+  it('does nothing without a share, rejects odd ids, and limits volume', () => {
+    const { model } = makeModel();
+    expect(model.dispatch({ type: 'share/toggle' })).toMatch(/Nothing is being shared/);
+    expect(model.dispatch({ type: 'share/start', sourceId: '../../etc', name: 'x', audio: false })).toMatch(/cannot be shared/);
+    expect(model.shareStatus().share).toBeNull();
+    model.dispatch({ type: 'share/volume', volume: 0.5 }); // ignored: nothing is shared
+    model.dispatch(start);
+    model.dispatch({ type: 'share/volume', volume: 5 });
+    expect(model.shareStatus().share?.volume).toBe(1);
+    model.dispatch({ type: 'share/audio', audio: false });
+    expect(model.shareStatus().share?.audio).toBe(false);
+    expect(model.projectorView()).toEqual({ kind: 'share', name: 'Hymn video - Chrome', audio: false });
+  });
+
+  it('is never saved: a restart starts without a share', () => {
+    const store = new MemoryPersistence();
+    const first = makeModel(store).model;
+    first.dispatch(start);
+    first.flush();
+    const again = makeModel(store).model;
+    expect(again.shareStatus().share).toBeNull();
+    expect(again.snapshot().operator.mode).toBe('logo');
+  });
+});
 describe('persistence', () => {
   it('drops malformed entries instead of crashing', () => {
     const data = parseStoredData(

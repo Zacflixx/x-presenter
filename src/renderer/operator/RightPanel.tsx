@@ -23,7 +23,7 @@ function useNow(): number {
   return now;
 }
 
-const MODE_TEXT = { live: 'Live', blank: 'Blank', logo: 'Logo', clear: 'Cleared' } as const;
+const MODE_TEXT = { live: 'Live', blank: 'Blank', logo: 'Logo', clear: 'Cleared', share: 'Sharing' } as const;
 
 function Head({ title, children }: { title: string; children?: React.ReactNode }): React.JSX.Element {
   return (
@@ -200,6 +200,7 @@ function LayersSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
   const { defaultBackground, media } = snapshot.settings;
   const mediaName = useMemo(() => {
     const screen = view.screen;
+    if (screen.kind === 'share') return `Shared: ${screen.name}`;
     if (screen.kind !== 'blank' && screen.style.video) {
       const loop = screen.style.video;
       return media.find((m) => m.file === loop)?.name ?? 'Loop';
@@ -232,7 +233,7 @@ function LayersSection({ snapshot }: { snapshot: AppSnapshot }): React.JSX.Eleme
         </div>
         <div>
           <dt>Audio</dt>
-          <dd>None</dd>
+          <dd>{snapshot.share?.audio ? `Shared sound (${Math.round(snapshot.share.volume * 100)}%)` : 'None'}</dd>
         </div>
       </dl>
     </section>

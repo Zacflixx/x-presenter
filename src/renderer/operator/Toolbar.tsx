@@ -10,6 +10,8 @@ interface ToolbarProps {
   readonly dispatch: (action: AppAction) => void;
   readonly onEdit: () => void;
   readonly onReflow: () => void;
+  /** Opens the Share tab so a screen or window can be chosen. */
+  readonly onChooseShare: () => void;
 }
 
 interface Key {
@@ -21,7 +23,7 @@ interface Key {
 }
 
 /** The toolbar under the menu bar: view, blank and logo, the clear group, then screens and the phone. */
-export function Toolbar({ snapshot, dispatch, onEdit, onReflow }: ToolbarProps): React.JSX.Element {
+export function Toolbar({ snapshot, dispatch, onEdit, onReflow, onChooseShare }: ToolbarProps): React.JSX.Element {
   const { operator, displays, projector, stage, remote, canUndo, canRedo } = snapshot;
   const mode = operator.mode;
 
@@ -56,6 +58,15 @@ export function Toolbar({ snapshot, dispatch, onEdit, onReflow }: ToolbarProps):
         </button>
         <button type="button" className={mode === 'logo' ? 'tb on' : 'tb'} aria-pressed={mode === 'logo'} onClick={() => dispatch({ type: 'logo' })}>
           Logo <kbd>L</kbd>
+        </button>
+        <button
+          type="button"
+          className={mode === 'share' ? 'tb on' : 'tb'}
+          aria-pressed={mode === 'share'}
+          title={snapshot.share ? 'Show or hide the shared screen' : 'Choose a screen or window to share'}
+          onClick={() => (snapshot.share ? dispatch({ type: 'share/toggle' }) : onChooseShare())}
+        >
+          Share
         </button>
       </div>
 

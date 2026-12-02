@@ -16,6 +16,7 @@ import {
 import type { ServiceRecord } from '../core/services';
 import { addDraft, addSong, moveItem, moveTo, removeItem, removeSong, setCue, setOrder, updateItem } from '../core/setlist';
 import { clampLines } from '../core/slides';
+import { clampVolume, DEFAULT_SHARE_VOLUME, isShareId } from '../core/share';
 import { DEFAULT_BACKGROUND } from '../core/style';
 import {
   anyRunning,
@@ -38,6 +39,8 @@ import type {
   ServiceSummary,
   ServiceTimers,
   SetlistItem,
+  ShareState,
+  ShareStatus,
   SlideView,
   Song,
   SongSummary,
@@ -75,6 +78,7 @@ export interface ModelDeps {
 }
 
 export interface ModelSnapshot {
+  readonly share: ShareState | null;
   readonly timers: ServiceTimers;
   readonly activeMessageId: string | null;
   readonly canUndo: boolean;
@@ -139,6 +143,8 @@ export class AppModel {
   private presenter: PresenterState = initialPresenter();
   private settings: StoredSettings;
   private activeMessageId: string | null = null;
+  /** A shared screen or window. Not saved: a share never survives a restart. */
+  private share: ShareState | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private decks = new WeakMap<SetlistItem, Song | null>();
   private undoStack: HistoryEntry[] = [];
@@ -231,7 +237,8 @@ export class AppModel {
       welcome: this.settings.welcome,
       defaultBackground: this.settings.defaultBackground,
       timers: this.countdownSeconds(),
-      message: message?.text ?? null
+      message: message?.text ?? null,
+      share: this.share ? { name: this.share.name, audio: this.share.audio } : null
     };
   }
 
@@ -250,6 +257,7 @@ export class AppModel {
       .map((s) => ({ id: s.id, title: s.title, author: s.author, sectionCount: s.sections.length }))
       .sort((a, b) => a.title.localeCompare(b.title, 'en-GB', { sensitivity: 'base' }));
     return {
+      share: this.share,
       timers: this.current().timers,
       activeMessageId: this.activeMessageId,
       canUndo: this.undoStack.length > 0,
@@ -269,6 +277,11 @@ export class AppModel {
 
   projectorView(): SlideView {
     return buildProjectorView(this.presenter, this.items(), this.lookup, this.extras());
+  }
+
+  /** What the projector window needs to run the share. */
+  shareStatus(): ShareStatus {
+    return { share: this.share, showing: this.share !== null && this.presenter.mode === 'share' };
   }
 
   stageView(): StageView {
@@ -416,6 +429,41 @@ export class AppModel {
         break;
       case 'timer/countdown':
         problem = this.countdownOp(action.itemId, action.op);
+        break;
+      case 'share/start':
+        if (!isShareId(action.sourceId)) {
+          problem = 'That screen or window cannot be shared.';
+          break;
+        }
+        this.share = {
+          sourceId: action.sourceId,
+          name: action.name.trim().slice(0, 120) || 'Shared screen',
+          audio: action.audio,
+          volume: this.share?.volume ?? DEFAULT_SHARE_VOLUME,
+          startedAt: this.nowMs()
+        };
+        // Starting a share also takes it. Blank, logo and clear can still cover it.
+        this.presenter = { ...this.presenter, mode: 'share' };
+        break;
+      case 'share/toggle':
+        if (!this.share) {
+          problem = 'Nothing is being shared. Choose a screen or window first.';
+          break;
+        }
+        this.presenter = { ...this.presenter, mode: this.presenter.mode === 'share' ? 'live' : 'share' };
+        break;
+      case 'share/stop':
+        this.stopShare();
+        break;
+      case 'share/audio':
+        if (this.share) this.share = { ...this.share, audio: action.audio };
+        break;
+      case 'share/volume':
+        if (this.share) this.share = { ...this.share, volume: clampVolume(action.volume) };
+        break;
+      case 'share/ended':
+        this.stopShare();
+        problem = action.reason.trim().slice(0, 200) || 'The shared screen ended.';
         break;
       case 'message/show':
         this.activeMessageId = action.id !== null && this.settings.messages.some((m) => m.id === action.id) ? action.id : null;
@@ -612,6 +660,12 @@ export class AppModel {
       this.setItems(setOrder(this.items(), itemId, original ? null : order));
     }
     return null;
+  }
+
+  /** Ends a share. If it was on the screen, the slide comes back. */
+  private stopShare(): void {
+    this.share = null;
+    if (this.presenter.mode === 'share') this.presenter = { ...this.presenter, mode: 'live' };
   }
 
   // ---- timers ----

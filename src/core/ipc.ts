@@ -7,6 +7,8 @@ import type {
   MediaRef,
   QuickMessage,
   SetlistItem,
+  ShareSource,
+  ShareStatus,
   SlideView,
   StageView,
   Welcome
@@ -29,7 +31,10 @@ export const CHANNELS = {
   getStageView: 'xp:get-stage-view',
   stageView: 'xp:stage-view',
   menu: 'xp:menu',
-  bibleLookup: 'xp:bible-lookup'
+  bibleLookup: 'xp:bible-lookup',
+  shareSources: 'xp:share-sources',
+  shareStatus: 'xp:share-status',
+  getShareStatus: 'xp:get-share-status'
 } as const;
 
 /** Commands the native menu sends to the operator window (things only the window can do, such as opening a dialog). */
@@ -102,6 +107,14 @@ export type AppAction =
   | { readonly type: 'timer/clock'; readonly op: 'start' | 'pause' | 'reset' | 'planned'; readonly minutes?: number }
   | { readonly type: 'timer/countdown'; readonly itemId: string; readonly op: 'start' | 'pause' | 'reset' }
   | { readonly type: 'message/show'; readonly id: string | null }
+  /** Share a screen or window onto the projector (and show it). */
+  | { readonly type: 'share/start'; readonly sourceId: string; readonly name: string; readonly audio: boolean }
+  | { readonly type: 'share/toggle' }
+  | { readonly type: 'share/stop' }
+  | { readonly type: 'share/audio'; readonly audio: boolean }
+  | { readonly type: 'share/volume'; readonly volume: number }
+  /** The projector reports that the capture ended (the window was closed, or it could not start). */
+  | { readonly type: 'share/ended'; readonly reason: string }
   | { readonly type: 'history/undo' }
   | { readonly type: 'history/redo' };
 
@@ -136,4 +149,8 @@ export interface XPApi {
   onMenu(callback: (command: MenuCommand) => void): () => void;
   /** Looks up a Bible passage such as "Psalm 46:1-3" in the bundled World English Bible. */
   lookupBible(reference: string): Promise<PassageResult>;
+  /** Lists the screens and windows that can be shared. */
+  listShareSources(): Promise<ShareSource[]>;
+  getShareStatus(): Promise<ShareStatus>;
+  onShareStatus(callback: (status: ShareStatus) => void): () => void;
 }

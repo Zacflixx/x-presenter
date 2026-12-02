@@ -1,4 +1,4 @@
-﻿import { join } from 'node:path';
+import { join } from 'node:path';
 import { BrowserWindow, powerSaveBlocker, screen } from 'electron';
 import type { Display } from 'electron';
 import type { ProjectorStatus } from '../core/types';
@@ -74,6 +74,16 @@ export class OutputWindow {
       displayId: remembered ? (findDisplay(remembered)?.id ?? remembered.id) : null,
       waitingForScreen: this.isOpen && this.windowed
     };
+  }
+
+  /** Sends something else to the page (for example the share status). */
+  send(channel: string, payload: unknown): void {
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
+  }
+
+  /** True if this web page belongs to the window. */
+  ownsWebContents(contents: Electron.WebContents | null): boolean {
+    return contents !== null && this.win !== null && !this.win.isDestroyed() && this.win.webContents.id === contents.id;
   }
 
   push(): void {

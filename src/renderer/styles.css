@@ -85,7 +85,8 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 
 /* ---------- toolbar ---------- */
 .toolbar { display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--tool); border-bottom: 1px solid var(--line-dark); white-space: nowrap; min-width: 0; }
-.toolbar .tb { padding: 0 8px; }
+.toolbar .tb { padding: 0 6px; }
+.toolbar .tb kbd { margin-left: 3px; }
 .tgroup { display: flex; align-items: center; gap: 1px; }
 .tsep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
 .tlabel { color: var(--text3); padding: 0 4px; }
@@ -217,6 +218,14 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 .bin-name { padding: 0 2px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bin-remove { position: absolute; top: 3px; right: 3px; min-height: 18px; min-width: 18px; padding: 0; background: rgba(0, 0, 0, 0.7); border-color: transparent; display: none; }
 .has-remove:hover .bin-remove, .has-remove:focus-within .bin-remove { display: inline-flex; }
+.share-panel { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 6px 8px; overflow: hidden; }
+.share-controls { flex: none; width: 300px; display: flex; flex-direction: column; gap: 4px; }
+.share-now { min-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-audio input, .share-volume input[type="range"] { min-height: 18px; padding: 0; }
+.share-volume { gap: 8px; }
+.share-volume input[type="range"] { flex: 1; }
+.share-hint { font-size: 12px; line-height: 1.25; }
+.share-list { padding: 0; }
 .bin-empty, .bin-hint { padding: 12px; align-self: center; }
 
 /* ---------- status bar ---------- */
@@ -256,6 +265,10 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 /* ---------- the picture the projector shows (also used for previews) ---------- */
 .stage { position: relative; width: 100%; height: 100%; background: #0c1730; color: #fff; overflow: hidden; container-type: size; }
 .stage-blank { background: #000; }
+.stage-share { background: #08080a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; color: #ececef; font-size: 5cqh; text-align: center; padding: 4cqh; }
+.stage-share strong { color: var(--accent); font-size: 8cqh; }
+.share-video { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #000; z-index: 5; opacity: 0; pointer-events: none; }
+.share-video.showing { opacity: 1; }
 .stage-image { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .stage-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .stage-overlay { position: absolute; inset: 0; background: #000; }

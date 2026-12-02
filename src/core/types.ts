@@ -210,10 +210,42 @@ export type SlideView =
   | { readonly kind: 'blank' }
   /** Background only, no text. */
   | { readonly kind: 'clear'; readonly style: StageStyle; readonly message: string | null }
+  /** A shared screen or window is on the projector. The projector draws the live picture; this only says what it is. */
+  | { readonly kind: 'share'; readonly name: string; readonly audio: boolean }
   | ({ readonly kind: 'lyrics'; readonly message: string | null } & LyricsView);
 
-/** live = lyrics, blank = black, logo = welcome slide, clear = background with no text. */
-export type DisplayMode = 'live' | 'blank' | 'logo' | 'clear';
+/** live = lyrics, blank = black, logo = welcome slide, clear = background with no text, share = a shared screen or window. */
+export type DisplayMode = 'live' | 'blank' | 'logo' | 'clear' | 'share';
+
+/** A screen or window that can be shared onto the projector. */
+export interface ShareSource {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'screen' | 'window';
+  /** A small picture of what it shows now, as a data address, or null. */
+  readonly thumbnail: string | null;
+  readonly usable: boolean;
+  /** Why it cannot be shared, or null. */
+  readonly reason: string | null;
+}
+
+/** The share that is set up (it may be hidden behind blank, logo or clear). */
+export interface ShareState {
+  readonly sourceId: string;
+  readonly name: string;
+  /** Play the computer's sound through the projector PC. */
+  readonly audio: boolean;
+  readonly volume: number;
+  /** Changes each time a share starts, so the projector knows to open a fresh capture. */
+  readonly startedAt: number;
+}
+
+/** What the projector window needs to run the share. */
+export interface ShareStatus {
+  readonly share: ShareState | null;
+  /** True while the shared picture is the one on screen. */
+  readonly showing: boolean;
+}
 
 export interface OutlineSection {
   readonly index: number;
@@ -371,6 +403,7 @@ export interface AppSettings {
 }
 
 export interface AppSnapshot {
+  readonly share: ShareState | null;
   readonly timers: ServiceTimers;
   readonly activeMessageId: string | null;
   readonly canUndo: boolean;

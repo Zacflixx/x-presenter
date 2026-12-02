@@ -100,6 +100,7 @@ export function buildMenu(ctx: MenuContext): Menu {
         { type: 'separator' },
         shown('Blank screen', 'B', () => ctx.act({ type: 'blank' })),
         shown('Logo / welcome slide', 'L', () => ctx.act({ type: 'logo' })),
+        shown('Show or hide the shared screen', 'S', () => ctx.act({ type: 'share/toggle' })),
         shown('Clear text', 'C', () => ctx.act({ type: 'clear' })),
         shown('Show the selected slide', 'F1', () => ctx.act({ type: 'live' })),
         { type: 'separator' },

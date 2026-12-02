@@ -62,7 +62,7 @@ function randomAction(rand: () => number, model: AppModel, now: { ms: number }):
     { kind: 'video' as const, file: 'v-1.webm', poster: null, maxLuminance: rand() }
   ]);
   now.ms += Math.floor(rand() * 90_000);
-  const roll = Math.floor(rand() * 44);
+  const roll = Math.floor(rand() * 52);
   switch (roll) {
     case 0: case 1: case 2: case 3: return { type: 'next' };
     case 4: case 5: return { type: 'prev' };
@@ -104,7 +104,13 @@ function randomAction(rand: () => number, model: AppModel, now: { ms: number }):
     case 39: return { type: 'settings/chords', show: rand() < 0.5 };
     case 40: return { type: 'media/remove', file: 'abc-1.png' };
     case 41: case 42: return { type: 'history/undo' };
-    default: return { type: 'history/redo' };
+    case 43: return { type: 'history/redo' };
+    case 44: case 45: return { type: 'share/start', sourceId: pick(rand, ['screen:1:0', 'window:9:0', '../bad', 'window:x:0']), name: pick(rand, ['', 'Chrome', 'w'.repeat(400)]), audio: rand() < 0.5 };
+    case 46: case 47: return { type: 'share/toggle' };
+    case 48: return { type: 'share/stop' };
+    case 49: return { type: 'share/audio', audio: rand() < 0.5 };
+    case 50: return { type: 'share/volume', volume: pick(rand, [-5, 0, 0.3, 1, 9, Number.NaN]) };
+    default: return { type: 'share/ended', reason: pick(rand, ['', 'Closed', 'r'.repeat(500)]) };
   }
 }
 
@@ -114,9 +120,17 @@ function checkInvariants(model: AppModel, step: string): void {
   const op = snap.operator;
   expect(snap.services.length, step).toBeGreaterThan(0);
   expect(snap.services.some((s) => s.id === snap.currentServiceId), step).toBe(true);
-  expect(['live', 'blank', 'logo', 'clear'], step).toContain(op.mode);
-  expect(['lyrics', 'blank', 'logo', 'clear'], step).toContain(op.screen.kind);
-  expect(['lyrics', 'blank', 'logo', 'clear'], step).toContain(model.projectorView().kind);
+  expect(['live', 'blank', 'logo', 'clear', 'share'], step).toContain(op.mode);
+  expect(['lyrics', 'blank', 'logo', 'clear', 'share'], step).toContain(op.screen.kind);
+  expect(['lyrics', 'blank', 'logo', 'clear', 'share'], step).toContain(model.projectorView().kind);
+  // The picture on screen is a share only while something is being shared, and the projector is told the same.
+  expect(op.screen.kind === 'share', step).toBe(snap.share !== null && op.mode === 'share');
+  expect(model.shareStatus().showing, step).toBe(op.screen.kind === 'share');
+  if (snap.share) {
+    expect(snap.share.volume, step).toBeGreaterThanOrEqual(0);
+    expect(snap.share.volume, step).toBeLessThanOrEqual(1);
+    expect(snap.share.name.length, step).toBeGreaterThan(0);
+  }
   // The slide on screen must exist.
   if (op.screen.kind === 'lyrics') expect(op.current, step).not.toBeNull();
   if (op.current) {
@@ -151,7 +165,7 @@ describe('AppModel stress test', () => {
         );
       const model = make();
 
-      const reached = { items: 0, services: 0, songs: 0, undo: false, live: false, countdown: false, loops: 0 };
+      const reached = { shared: false, items: 0, services: 0, songs: 0, undo: false, live: false, countdown: false, loops: 0 };
       for (let step = 0; step < 1500; step++) {
         const action = randomAction(rand, model, now);
         const label = `seed ${seed} step ${step}: ${JSON.stringify(action).slice(0, 160)}`;
@@ -163,6 +177,7 @@ describe('AppModel stress test', () => {
         reached.songs = Math.max(reached.songs, s.songs.length);
         reached.undo ||= s.canUndo && s.canRedo;
         reached.live ||= s.operator.screen.kind === 'lyrics';
+        reached.shared ||= s.operator.screen.kind === 'share';
         reached.countdown ||= s.operator.outline.some((o) => o.itemKind === 'countdown');
         if (s.settings.defaultBackground.kind === 'video') reached.loops++;
       }
@@ -173,6 +188,7 @@ describe('AppModel stress test', () => {
       expect(reached.songs).toBeGreaterThanOrEqual(2);
       expect(reached.undo).toBe(true);
       expect(reached.live).toBe(true);
+      expect(reached.shared).toBe(true);
       expect(reached.countdown).toBe(true);
 
       // What is on disk loads back into an identical library, setlist and settings.

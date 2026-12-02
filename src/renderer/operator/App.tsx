@@ -104,6 +104,11 @@ export function App(): React.JSX.Element {
     else editItem(song.itemId);
   }, [openEditor, editItem]);
 
+  /** Shows the Share tab so a screen or window can be chosen. */
+  const chooseShare = useCallback(() => {
+    setBinTab('share');
+  }, []);
+
   /** Reflow works on the song of the selected item. */
   const reflowCurrent = useCallback(() => {
     const song = snapshotRef.current?.operator.song;
@@ -221,6 +226,12 @@ export function App(): React.JSX.Element {
           e.preventDefault();
           dispatch({ type: 'logo' });
           return;
+        case 's':
+        case 'S':
+          e.preventDefault();
+          if (snap?.share) dispatch({ type: 'share/toggle' });
+          else setBinTab('share');
+          return;
         case 'c':
         case 'C':
         case 'F1':
@@ -257,7 +268,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="app">
-      <Toolbar snapshot={snapshot} dispatch={dispatch} onEdit={editCurrent} onReflow={reflowCurrent} />
+      <Toolbar snapshot={snapshot} dispatch={dispatch} onEdit={editCurrent} onReflow={reflowCurrent} onChooseShare={chooseShare} />
       {snapshot.notice ? (
         <div className="toast" role="alert">
           {snapshot.notice}

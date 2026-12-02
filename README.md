@@ -44,6 +44,7 @@ Windows may ask to allow network access the first time. Allow it on private netw
 - **Chords:** turn on Chords in the toolbar to show ChordPro chords above the words on the stage display. The main screen never shows them.
 - **Scripture:** Browser, Scripture finds a passage in the World English Bible (public domain), for example John 3:16 or Psalm 46:1-3, and adds it as a reading.
 - **Loop backgrounds:** in the media bin, Import loop adds a short MP4 or WebM that plays behind the words on the projector. Text stays readable because a dark layer is added automatically.
+- **Share a screen or window:** the Share tab in the bin shows what is on this computer's screens and windows. Pick one (for example a Chrome window playing a hymn video), leave Computer sound ticked if you want the sound, and press Start sharing. Press S to hide or show it. Blank, Logo and Clear always cover it. A Chrome tab shares as the whole Chrome window, so drag the tab out into its own window first. Copy-protected video such as Netflix shows black. Check that you have the right to show any video in a service.
 - **Undo and redo:** Ctrl+Z and Ctrl+Y undo song and setlist edits.
 - **Importing songs:** File, Import songs accepts plain text, ChordPro, OpenLP (.xml) and FreeShow (.show) files.
 
