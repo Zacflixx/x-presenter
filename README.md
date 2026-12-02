@@ -24,12 +24,24 @@ Run `npm run dist`. The installer is `release\X-Presenter-Setup-0.0.1.exe`. It i
 
 Windows may ask to allow network access the first time. Allow it on private networks if you want the phone remote; everything else works without it.
 
+## The window
+
+- **Menu bar:** File (new song, import, services, appearance), Edit (undo, redo, add item, quick messages), View, Presentation, Screens (pick the projector and stage screens), Help.
+- **Toolbar:** Blank (B), Logo (L), Clear (F1 or F2), undo and redo, and chips for the projector, the stage display and the phone remote.
+- **Browser (left):** Library and Playlists. Double-click a song to add it. Drag playlist items, or focus one and press Alt + Up or Down.
+- **Slides (centre):** thumbnails over the real backgrounds. Click one to take it live. Drag slides, or press Alt + arrow keys, to reorder them for this service.
+- **Right:** Output preview with the auto-fit badge, the stage display card, Timers & messages (countdowns, service clock, quick messages), and Layers.
+- **Bottom:** the media bin (built-in gradients and your own pictures) and the status bar. Press F12 for every shortcut.
+
 ## Also in the app
 
 - **Other service items:** Add item gives you a Notice, a Reading (paste in a passage), a Welcome slide or a Closing blessing. Each splits into slides and works like a song, with cue notes.
 - **Appearance:** set the welcome text and a logo picture, and the default background (colour, gradient or picture). Songs and items can have their own background. Text colour and a dark layer are chosen automatically so the words always meet WCAG AA contrast.
 - **Services:** the Services button keeps any number of dated services. Create, rename, change the date, duplicate last week's, and switch between them. Songs are shared between services.
-- **Stage display:** the Stage display chip puts the current slide very large, with the next slide below, on another screen for the band and singers. It is optional.
+- **Stage display:** the Stage chip puts the current slide very large, with the next slide below and the clocks, on another screen for the band and singers. It is optional.
+- **Countdowns and messages:** add a Countdown item for before the service and start it from Timers & messages. Quick messages such as "Please silence your phones" show along the bottom of the screen until you hide them.
+- **Undo and redo:** Ctrl+Z and Ctrl+Y undo song and setlist edits.
+- **Importing songs:** File, Import songs accepts plain text, ChordPro, OpenLP (.xml) and FreeShow (.show) files.
 
 ## Songs and licensing
 

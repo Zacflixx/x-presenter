@@ -2,95 +2,101 @@
 
 Standalone Windows desktop app for church lyric and slide projection. Not part of Xalt; a bridge to pull a Xalt setlist comes later.
 
-Stack: Electron + React + TypeScript (strict, no `any`) + Vite. Vitest for tests. ESLint for lint. The phone remote uses Node's built-in `http` module. Extra build-time libraries: `qrcode-generator` (zero dependencies, MIT, bundled into the app) for the phone QR code, and `electron-builder` for the installer.
+Stack: Electron + React + TypeScript (strict, no `any`) + Vite. Vitest for tests. ESLint for lint. The phone remote uses Node's built-in `http` module. Extra build-time libraries: `qrcode-generator` (zero dependencies, MIT, bundled into the app) for the phone QR code, and `electron-builder` for the installer. Everything else, including the importers and the icon generator, is our own code.
 
 ## Layout
 
-- `src/core/` pure TypeScript, no Electron or React: song parsing (plain and ChordPro), slide splitting, prose splitting for readings and notices, setlist items (`decks.ts`), backgrounds and contrast maths (`style.ts`), saved services (`services.ts`), presenter state machine, views for the operator, projector and stage display, remote command validation, shared types. Unit-tested.
-- `src/main/` Electron main process: `model.ts` (single source of truth, no Electron imports, tested), `persistence.ts` (atomic JSON save with backup, upgrades old save files), `outputWindow.ts` (the projector and stage display windows), `media.ts` (picture import), `remoteServer.ts` and `remotePage.ts` (phone remote), `main.ts` (windows, displays, IPC, the `xp-media://` picture address), `preload.ts`.
-- `src/renderer/` React. `operator/` is the operator window, `projector/` the projector window, `stage/` the stage display, `shared/` holds the stage (the picture the projector shows), auto-fit text and the QR code.
+- `src/core/` pure TypeScript, no Electron or React: song parsing (plain and ChordPro), slide splitting, prose splitting, setlist items and slide order (`decks.ts`, `setlist.ts`), timers (`timers.ts`), backgrounds and contrast maths (`style.ts`), saved services (`services.ts`), OpenLP and FreeShow importers (`importers.ts`), presenter state machine, views for the operator, projector and stage display, remote command validation, shared types. Unit-tested.
+- `src/main/` Electron main process: `model.ts` (single source of truth, undo and redo, timers; no Electron imports, tested), `persistence.ts` (atomic JSON save with backup, upgrades old save files), `outputWindow.ts` (projector and stage display windows), `menu.ts` (native menu bar), `media.ts` (picture import), `remoteServer.ts` and `remotePage.ts` (phone remote), `main.ts`, `preload.ts`.
+- `src/renderer/` React. `operator/` is the operator window, `projector/` the projector, `stage/` the stage display, `shared/` the stage drawing, auto-fit text and QR code.
+- `scripts/make-icon.js` draws the app icon from SVG (run by `npm run dist`); `build/` holds the generated icon files.
 
-Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, tests), `npm run build`, `npm run dist` (installer).
+Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, tests), `npm run build`, `npm run dist` (icon, build, installer).
 
 ## Design decisions
 
 - The projector and stage display windows only ever receive "what to show". They hold no state, so they cannot drift from the operator.
 - State lives in the main process. The operator window, projector, stage display and phone are all views of it.
-- Everything in a service is a "deck" of slides: a song from the library, or a notice, reading, welcome or closing item built from its own text. That is why navigation, jump chips, cue notes and backgrounds work the same on all of them.
-- Screen modes: Live (lyrics), Blank (black), Logo (welcome slide), Clear (background only, no text). Keys: F1 to F4, or B, L, C. Esc clears.
-- After launch the screen starts on the welcome slide. The place in each service is remembered, so a restart mid-service resumes where you were.
-- Next from the welcome slide reveals the selected slide. From blank or clear, Next moves on one slide. Live (F1) brings back the selected slide without moving.
+- Everything in a service is a "deck" of slides: a song, or a notice, reading, welcome, closing or countdown item built from its own settings. Navigation, jump chips, cue notes and backgrounds work the same on all of them.
+- Screen modes: Live (lyrics), Blank (black), Logo (welcome slide), Clear (background only, no text). Keys: B, L, C (also F1, F2 and Esc for Clear).
+- Operator layout is the r2 design: native menu bar, 42 px toolbar, Browser tree on the left, slide thumbnails in the centre, Output / Stage display / Timers & messages / Layers on the right, media bin and status bar along the bottom. Desktop pointer sizes (24 to 28 px); the phone remote keeps big touch targets. Tokens live in `src/renderer/styles.css`.
+- After launch the screen starts on the welcome slide. The place in each service is remembered.
 - Backgrounds: item, then song, then the default. Text is white unless the background is light enough for dark text. If neither passes WCAG AA (4.5:1), a black overlay is added automatically; for pictures its strength comes from the brightest area of the picture, measured when it is imported (capped at 85%).
-- Pictures are copied into `userData/media` (shrunk to 1920 x 1080; PNG keeps transparency) and shown through our own `xp-media://` address, so pages never read the file system. Unused pictures are not deleted yet.
-- Readings and notices are split into slides at blank lines and sentence ends (about 170 characters per slide). Paste only text you are licensed to use.
-- Services: any number, each with a name, a date, its own items, cue notes and place. Songs are shared. Duplicate to reuse last week's order. At least one service always exists.
-- Phone remote needs a secret token in the address (and QR code), so other devices on the Wi-Fi cannot take over the screen.
-- The operator previews draw the real projector stage at 1920 x 1080 and scale it down, so the auto-fit meter reports what the real screen will do.
-- Auto-fit: largest size that fits, between 40 pt and 104 pt (measured as pixels at 1080p), weight 600.
-- Projector and stage display reliability (same code for both):
-  - Reload on a renderer crash or hang.
-  - Reopen if closed by accident (max 3 times a minute).
-  - Block display sleep while open.
-  - Remember their screen, matching by id and then by position and size.
-  - If the chosen screen is unplugged, drop into a normal window on the main screen instead of vanishing, and go back to full-screen on the chosen screen when it returns.
-- Visual design follows the designer's mockup: tokens in `src/renderer/styles.css`, teal means "now", gold is brand and chorus, no red.
+- Pictures are copied into `userData/media` (shrunk to 1920 x 1080; PNG keeps transparency) and shown through our own `xp-media://` address. No photos are bundled with the app: churches import their own. Built-in backgrounds are gradients and colours only.
+- Timers are kept with each service. The service clock starts by itself on the first live slide. A countdown item shows the time left on the screen; the main process ticks once a second only while a countdown is running.
+- Quick messages show along the bottom of the projector over any slide (not over blank).
+- Undo and redo (Ctrl+Z, Ctrl+Y) cover song edits and setlist edits (adding, removing, moving, notes, items, slide order). They are cleared when you switch service.
+- Slide order: a song's slides can be dragged (or Alt + arrow keys) into a different order for one service; the library song is untouched. Restoring the original order clears it.
+- Phone remote needs a secret token in the address (and QR code).
+- Projector and stage display reliability (same code for both): reload on crash or hang, reopen if closed by accident (max 3 times a minute), block display sleep while open, remember their screen, and drop into a normal window if the screen is unplugged, going back to full-screen when it returns.
 
 ## Phases
 
-0. Throwaway prototype. Done (removed; see git history).
+0. Throwaway prototype. Done.
 1. Pure logic with tests. Done.
-2. Operator and projector windows, restyled to the mockup. Built; not yet tried on a real second screen.
-3. Phone remote with QR code. Built and checked against the running app; not yet tried on a real phone.
-4. Packaging: Windows installer with electron-builder (done, unsigned).
-5. Editable welcome slide, other item types, backgrounds, saved services, stage display. Built (see Status).
-Later: Xalt bridge, countdown timers, public-domain scripture, importers (ProPresenter, OpenLP, FreeShow), drag to reorder, an app icon.
+2. Operator and projector windows. Done; restyled to r2.
+3. Phone remote with QR code. Done.
+4. Packaging with electron-builder, with the app icon. Done (unsigned).
+5. Welcome slide, other item types, backgrounds, saved services, stage display. Done.
+6. r2 re-skin, countdown and messages, drag reorder, undo and redo, importers. Done (this session).
+Later: Xalt bridge, public-domain scripture, video backgrounds, audio, props, Reflow (re-splitting slides), ProPresenter importer.
 
 ## Status
 
 Last updated: 2 Dec 2026.
 
-- Lint, typecheck and 95 tests pass. Production build and installer build work.
-- Checked by script against the running app (no real screens used): operator window with mixed services, notices on a light background (dark text), readings on a gradient, picture backgrounds with the automatic dark layer, welcome slide with a picture, the Services, Appearance and item dialogs, picture import (a 2400 x 1350 picture shrinks to 1920 x 1080), and the stage display and projector pages rendering in hidden windows.
-- NOT yet checked on real hardware: the projector on a second screen, the stage display on a third screen, unplug and replug (including the windowed fallback), a real phone and the QR scan, the Windows firewall prompt, how pictures look through a real projector, text size from the back of a room. Zac tests these at home (list below).
+- Lint, typecheck and 122 tests pass. Production build and installer build work, and the packaged app starts.
+- Checked by script against the running app (no real screens used): the r2 layout at 1440 x 900 with a mixed service, thumbnails over backgrounds, countdown running, quick message on the projector view, Alt + arrow reordering of slides and playlist items, undo, the Messages dialog, and the stage display and projector pages in hidden windows. The exe icon was extracted and checked.
+- NOT yet checked on real hardware: the projector on a second screen, the stage display on a third screen, unplug and replug, a real phone and the QR scan, drag with a real mouse, picture backgrounds through a real projector, importing real OpenLP and FreeShow files, the Windows firewall prompt. Zac tests these at home (list below).
 
 ## Zac's home test list
 
-1. Run `npm run dev`. Click the Projector chip, pick the projector screen, Open. Check it fills the right screen and the text is readable from the back of the room.
+1. Run `npm run dev`. Click the Display chip, pick the projector screen, Open. Check it fills the right screen and the text is readable from the back of the room.
 2. With the projector open, unplug its cable. A normal window should appear on the main screen. Plug it back in; it should jump back to full-screen on its own.
-3. Click the Stage display chip, pick another screen, Open. It should show the current slide very large with the next slide below. Press B: the stage still shows lyrics and says the main screen is blank.
-4. Phone: click the phone chip, scan the QR code on the same Wi-Fi. Allow the Windows firewall prompt on private networks. Try Next, Previous, Blank, Logo, Clear and tapping a section.
-5. Appearance: add your church logo (PNG) and welcome text. Press L on the projector; check the logo looks right.
-6. Pick a photo as the default background. Check the words are easy to read on the projector and the dark layer is not too heavy. Try a very bright photo.
-7. Add a Reading (paste a public-domain passage) and a Notice. Step through the slides.
-8. Services: make a new one, duplicate it, switch back and forth. Close and reopen the app: it should keep everything and resume where you were.
-9. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe` on this or another PC.
+3. Click the Stage chip, pick another screen, Open. It should show the current slide very large, the next slide below, the time of day and the service clock.
+4. Phone: click the Phone remote chip, scan the QR code on the same Wi-Fi. Allow the Windows firewall prompt on private networks. Try Next, Previous, Blank, Logo, Clear and tapping a section.
+5. Add a Countdown (Edit menu, Add item), jump to it, press Start in Timers & messages. Check the time counts down on the projector.
+6. Press Show on a quick message: it should appear along the bottom of the projector. Hide it again. Edit the messages from Edit messages.
+7. Drag a slide in the grid to a new place with the mouse, then try Alt + arrow keys on a focused slide. Drag playlist items too. Press Ctrl+Z and Ctrl+Y.
+8. Appearance (File menu): add your church logo (PNG) and welcome text. Import a photo in the media bin and click it to use it as a background. Check the words are easy to read on the projector and the dark layer is not too heavy.
+9. Import a real song file from OpenLP (.xml) and from FreeShow (.show) with File, Import songs. Check the sections and order look right.
+10. Services (File menu): make a new one, duplicate it, switch back and forth. Close and reopen the app: it should keep everything and resume where you were.
+11. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
 
 ## Tracker
 
 Built
 - Song parsing: plain lyrics and ChordPro (chords stripped), headings, `{chorus}` repeat, slide splitting
-- Song library saved offline as JSON in the user data folder: paste, import files (.txt, .cho, .crd, .chordpro, .chopro, .pro), edit, delete, search
-- Service items: songs, Notice, Reading, Welcome slide, Closing; add, edit, remove, reorder; cue note per item
+- Song library saved offline as JSON in the user data folder: paste, edit, delete, search; import .txt, .cho, .crd, .chordpro, .chopro, .pro, OpenLP (.xml, OpenLyrics) and FreeShow (.show)
+- Service items: songs, Notice, Reading, Welcome slide, Closing, Countdown; cue note per item
+- Playlists (saved services): create, rename, change date, duplicate, open, delete; each keeps its own items, notes, place and timers
+- Drag and drop (and Alt + arrows) to reorder playlist items, and a song's slides within one service
+- Undo and redo for song and setlist edits
 - Editable welcome / logo slide: text plus an optional picture
-- Backgrounds: solid colour, gradient or picture; global default, per song, per item; automatic text colour and dark overlay for WCAG AA; contrast shown in the editor
-- Saved services: create, rename, change date, duplicate, open, delete; stored offline with the library
-- Operator window (mockup): top bar with Live/Blank/Logo/Clear, projector, stage display and phone remote chips; service panel with search (Ctrl K) and service clock; slide grid with song ribbon, section jump bar (keys 1 to 9) and cue bar; output panel with live preview, auto-fit meter, next slide, stage next-line, Previous/Next; key strip and shortcuts panel (?)
-- Projector window: full-screen on chosen display, large auto-fit text, blank, logo, clear, windowed fallback when the screen is missing
-- Stage display window (optional, own screen): current slide very large, next slide below, note when the main screen is blank
-- Phone remote: QR code and address in the operator window; phone shows current and next slide, next, previous, blank, logo, clear, jump to section
-- Saving: library, services, cue notes, position, welcome slide, backgrounds and screen choices, atomic with backup; old save files are upgraded
+- Backgrounds: colour, gradient or picture; default, per song, per item; automatic text colour and dark layer for WCAG AA; built-in gradients and your imported pictures in the media bin
+- Timers & messages: countdown items, service clock with planned length (kept with the service), quick on-screen messages
+- Operator window (r2): native menu bar, toolbar, Browser tree, thumbnail grid with group bars, jump bar, pre-service row, cue bar, Output with auto-fit badge, Stage display card, Timers & messages, Layers, media bin, status bar, shortcuts panel (F12)
+- Projector window: full-screen on chosen display, large auto-fit text, blank, logo, clear, quick message, windowed fallback when the screen is missing
+- Stage display window (optional): current slide, next slide, time of day and service clock
+- Phone remote: QR code and address; current and next slide, next, previous, blank, logo, clear, jump to section
+- Saving: atomic with backup; old save files are upgraded
+- App icon (original X mark, teal on charcoal) for the windows, taskbar, exe and installer
 - Installer: `npm run dist` makes `release/X-Presenter-Setup-0.0.1.exe` (per-user, no admin, unsigned so SmartScreen warns: More info, then Run anyway)
-- Sample public-domain song on first run (Amazing Grace)
+
+Stubbed (shown in the design, switched off or explained in the app)
+- Reflow (re-splitting slides), Media / Props / Audio clear buttons and layers, Audio and Props tabs in the bin
+- Scripture folder (public-domain scripture): use a Reading item and paste the passage for now
+- Video loops as backgrounds (the design shows durations; only pictures are supported)
+- "Clear All" and "Clear Slide" currently do the same thing: hide the text and keep the background
 
 Planned
-- App icon, and code signing when it is worth paying for
-- Drag to reorder the setlist
-- Countdown timers, public-domain scripture, importers, Xalt bridge
+- Code signing when it is worth paying for
+- Everything under "Later" above
 
 Small follow-ups
+- Designer's stock photos are not bundled (they need photographer credits); credit them before any public use if they are ever added
 - The mockup's "Public domain" and time-signature chips need song metadata we do not store yet
-- Jump bar shows one chip per section in order (repeated choruses repeat), not one fixed chip per section type
-- Service clock lives in the operator window's local storage, not with the service
+- Jump bar shows one chip per section in order (repeated choruses repeat)
 - Pictures that are no longer used stay in the media folder
-- The stage display has no clock or chord view yet
+- The stage display has no chord view yet
 - Option to show song and section labels on the projector
