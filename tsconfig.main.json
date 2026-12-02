@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "jsx": "preserve",
+    "noEmit": false,
+    "outDir": "dist/main",
+    "rootDir": "src",
+    "sourceMap": true
+  },
+  "include": ["src/core", "src/main"],
+  "exclude": ["src/**/*.test.ts"]
+}
