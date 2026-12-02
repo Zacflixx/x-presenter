@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { networkInterfaces } from 'node:os';
 import { basename, extname, join } from 'node:path';
@@ -367,6 +367,23 @@ function registerIpc(): void {
     const link = model.xaltLink();
     if (link === null) return { ok: false, message: 'Paste the link from Xalt first.' };
     return fetchXaltFeed(link, (url, init) => net.fetch(url, init));
+  });
+  ipcMain.handle(CHANNELS.getLicenceReport, (_e, from: unknown, to: unknown) => model.licenceReport(from, to));
+  ipcMain.handle(CHANNELS.saveTextFile, async (_e, name: unknown, text: unknown): Promise<boolean> => {
+    if (typeof name !== 'string' || typeof text !== 'string' || text.length > 2_000_000) return false;
+    const safe = name.replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 80) || 'report.csv';
+    const options = { defaultPath: join(app.getPath('documents'), safe), filters: [{ name: 'Spreadsheet (CSV)', extensions: ['csv'] }] };
+    const picked = operator && !operator.isDestroyed() ? await dialog.showSaveDialog(operator, options) : await dialog.showSaveDialog(options);
+    if (picked.canceled || !picked.filePath) return false;
+    try {
+      await writeFile(picked.filePath, '﻿' + text, 'utf8');
+      return true;
+    } catch (error) {
+      console.error('Could not save the report', error);
+      notice = 'The report could not be saved there. Try another folder.';
+      pushAll();
+      return false;
+    }
   });
   ipcMain.handle(CHANNELS.bibleLookup,(_e, reference: unknown) =>
     typeof reference === 'string' && reference.length <= 100 ? findPassage(reference) : { ok: false, error: 'Type a reference, for example John 3:16.' }

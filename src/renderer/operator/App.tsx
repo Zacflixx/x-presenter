@@ -4,6 +4,7 @@ import type { AppSnapshot, Background, ItemDraft, Prop } from '../../core/types'
 import { AppearanceDialog } from './AppearanceDialog';
 import { LibraryDialog, ShortcutsDialog } from './Dialogs';
 import { ItemEditor } from './ItemEditor';
+import { LicenceDialog } from './LicenceDialog';
 import type { ItemEditorTarget } from './ItemEditor';
 import { BrowserPanel } from './BrowserPanel';
 import { MediaBin } from './MediaBin';
@@ -68,6 +69,7 @@ export function App(): React.JSX.Element {
   const [reflowSongId, setReflowSongId] = useState<string | null>(null);
   const [scriptureOpen, setScriptureOpen] = useState(false);
   const [xaltOpen, setXaltOpen] = useState(false);
+  const [licenceOpen, setLicenceOpen] = useState(false);
   /** The prop being edited: a prop, 'new', or nothing. */
   const [propEditing, setPropEditing] = useState<Prop | 'new' | null>(null);
   const [itemEditor, setItemEditor] = useState<ItemEditorTarget | null>(null);
@@ -78,7 +80,7 @@ export function App(): React.JSX.Element {
   const searchRef = useRef<HTMLInputElement>(null);
   const binRef = useRef<HTMLDivElement>(null);
   const snapshotRef = useRef<AppSnapshot | null>(null);
-  const dialogOpen = propEditing !== null || scriptureOpen || xaltOpen || reflowSongId !== null || editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
+  const dialogOpen = licenceOpen || propEditing !== null || scriptureOpen || xaltOpen || reflowSongId !== null || editor !== null || libraryOpen || shortcutsOpen || servicesOpen || appearanceOpen || messagesOpen || itemEditor !== null;
   const dialogOpenRef = useRef(false);
 
   useEffect(() => {
@@ -155,6 +157,9 @@ export function App(): React.JSX.Element {
           break;
         case 'import-xalt':
           setXaltOpen(true);
+          break;
+        case 'open-licence':
+          setLicenceOpen(true);
           break;
         case 'add-scripture':
           setScriptureOpen(true);
@@ -352,6 +357,7 @@ export function App(): React.JSX.Element {
         <PropEditor prop={propEditing === 'new' ? null : propEditing} settings={snapshot.settings} dispatch={dispatch} onClose={() => setPropEditing(null)} />
       ) : null}
       {scriptureOpen ? <ScriptureDialog dispatch={dispatch} onClose={() => setScriptureOpen(false)} /> : null}
+      {licenceOpen ? <LicenceDialog showCredit={snapshot.settings.showCredit} dispatch={dispatch} onClose={() => setLicenceOpen(false)} /> : null}
       {xaltOpen ? <XaltDialog snapshot={snapshot} dispatch={dispatch} onClose={() => setXaltOpen(false)} /> : null}
       {reflowSongId ? <ReflowDialog songId={reflowSongId} dispatch={dispatch} onClose={() => setReflowSongId(null)} /> : null}
       {messagesOpen ? <MessagesDialog messages={snapshot.settings.messages} dispatch={dispatch} onClose={() => setMessagesOpen(false)} /> : null}

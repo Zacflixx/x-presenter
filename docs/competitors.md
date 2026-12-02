@@ -50,7 +50,7 @@ From ProPresenter reviews on Capterra and G2:
 So the opening is: simple by default, nothing locked behind add-ons, and reliable on the day.
 
 ## Suggested order to build
-1. **Song licence details (CCLI)**: writer and number per song, a licence report, a credit line. Already planned and cheap, and a real need for churches.
+1. **Song licence details (CCLI)**: writer and number per song, a licence report, a credit line. **Built** (File, Licence report). Not built: SongSelect import.
 2. **Use the web display as an OBS "browser source"**. It already works in any browser, so OBS can load it. Add a transparent-background option and a lower-third mode, and we cover most streaming needs without the NDI licence and native code. Needs a short check with OBS.
 3. **A small, documented HTTP and OSC control API**. We already have an HTTP command endpoint behind a secret. Documenting it and adding Stream Deck and Companion examples covers most of FreeShow's automation.
 4. **More Bible translations** that are public domain or properly licensed (for example KJV, ASV), plus import from a file.

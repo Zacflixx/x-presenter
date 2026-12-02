@@ -4,6 +4,8 @@ import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
 import { hear as hearSpeech, START_FOLLOW } from '../core/follow';
+import { addUsage, buildReport, isDay } from '../core/licence';
+import type { ReportRow } from '../core/licence';
 import type { FollowState } from '../core/follow';
 import { checkLink, maskLink, parseFeed, planService, songKey, XALT_FEED_VERSION } from '../core/xalt';
 import type { XaltService } from '../core/xalt';
@@ -206,7 +208,9 @@ export class AppModel {
         showChords: false,
         props: SAMPLE_PROPS,
         audioDevice: null,
-        xaltLink: null
+        xaltLink: null,
+        showCredit: false,
+        usage: []
       };
       const sample = this.putSong(deps.newId(), 'Amazing Grace', SAMPLE_SOURCE);
       const service = newService(deps.newId(), 'Sunday Service', this.today());
@@ -265,7 +269,8 @@ export class AppModel {
       timers: this.countdownSeconds(),
       message: message?.text ?? null,
       share: this.share ? { name: this.share.name, audio: this.share.audio } : null,
-      prop: activeProp ? propViewOf(activeProp) : null
+      prop: activeProp ? propViewOf(activeProp) : null,
+      showCredit: this.settings.showCredit
     };
   }
 
@@ -278,7 +283,8 @@ export class AppModel {
       showChords: this.settings.showChords,
       props: this.settings.props,
       audioDevice: this.settings.audioDevice,
-      xaltLink: this.settings.xaltLink === null ? null : maskLink(this.settings.xaltLink)
+      xaltLink: this.settings.xaltLink === null ? null : maskLink(this.settings.xaltLink),
+      showCredit: this.settings.showCredit
     };
   }
 
@@ -353,9 +359,16 @@ export class AppModel {
     for (let i = 0; i < Math.abs(result.move); i++) {
       this.presenter = applyPresenterCommand(this.presenter, { type: command }, this.items(), this.lookup);
     }
+    this.recordUsage();
     this.stashCursor();
     this.onChange();
     return true;
+  }
+
+  /** The songs shown between two days (inclusive), for the licence report. */
+  licenceReport(from: unknown, to: unknown): ReportRow[] {
+    if (typeof from !== 'string' || typeof to !== 'string' || !isDay(from) || !isDay(to)) return [];
+    return buildReport(this.settings.usage, from, to);
   }
 
   audioStatus(): AudioStatus {
@@ -430,6 +443,7 @@ export class AppModel {
       case 'jump':
         this.presenter = applyPresenterCommand(this.presenter, action, this.items(), this.lookup);
         this.maybeStartClock();
+        this.recordUsage();
         this.saveSoon();
         break;
       case 'song/save':
@@ -577,6 +591,10 @@ export class AppModel {
       }
       case 'settings/chords':
         this.settings = { ...this.settings, showChords: action.show };
+        this.saveNow();
+        break;
+      case 'settings/credit':
+        this.settings = { ...this.settings, showCredit: action.show === true };
         this.saveNow();
         break;
       case 'audio/play': {
@@ -797,6 +815,8 @@ export class AppModel {
       title: parsed.title,
       author: parsed.author,
       key: parsed.key,
+      ...(parsed.ccli ? { ccli: parsed.ccli } : {}),
+      ...(parsed.copyright ? { copyright: parsed.copyright } : {}),
       source,
       sections: parsed.sections,
       ...(background ? { background } : {}),
@@ -991,6 +1011,30 @@ export class AppModel {
     }
     this.saveNow();
     return null;
+  }
+
+  /**
+   * Notes that the song on screen has been shown today, for the licence report. Only a song that is really live
+   * counts: Blank, Logo, Clear and Share do not.
+   */
+  private recordUsage(): void {
+    if (this.presenter.mode !== 'live') return;
+    const item = this.items()[this.presenter.cursor.itemIndex];
+    if (!item || item.kind !== 'song') return;
+    const song = this.songs.get(item.songId);
+    if (!song) return;
+    const usage = addUsage(this.settings.usage, {
+      day: this.today(),
+      songId: song.id,
+      title: song.title,
+      writer: song.author,
+      ccli: song.ccli ?? null,
+      copyright: song.copyright ?? null
+    });
+    if (usage !== this.settings.usage) {
+      this.settings = { ...this.settings, usage };
+      this.saveSoon();
+    }
   }
 
   private stashCursor(): void {

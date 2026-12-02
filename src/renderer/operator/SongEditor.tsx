@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { withSongInfo } from '../../core/licence';
 import { parseSong } from '../../core/parser';
 import type { Background } from '../../core/types';
 import { BackgroundPicker } from './BackgroundPicker';
@@ -23,6 +24,15 @@ export function SongEditor({ initial, defaultBackground, onSave, onCancel }: Son
   const [showBackground, setShowBackground] = useState(initial.background !== null);
 
   const parsed = useMemo(() => parseSong(source, { title }), [source, title]);
+  // The licence details are typed here and written into the song as {author}, {copyright} and {ccli} lines.
+  const [info, setInfo] = useState(() => {
+    const first = parseSong(initial.source, { title: initial.title });
+    return { author: first.author ?? '', ccli: first.ccli ?? '', copyright: first.copyright ?? '' };
+  });
+  const changeInfo = (next: { author: string; ccli: string; copyright: string }): void => {
+    setInfo(next);
+    setSource((s) => withSongInfo(s, { author: next.author || null, ccli: next.ccli || null, copyright: next.copyright || null }));
+  };
   const slideCount = parsed.sections.reduce((n, s) => n + s.slides.length, 0);
   const canSave = parsed.sections.length > 0;
 
@@ -32,6 +42,20 @@ export function SongEditor({ initial, defaultBackground, onSave, onCancel }: Son
         <span>Title</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={parsed.title} />
       </label>
+      <div className="row wrap">
+        <label className="field grow">
+          <span>Writer</span>
+          <input value={info.author} maxLength={200} onChange={(e) => changeInfo({ ...info, author: e.target.value })} placeholder="Who wrote it" />
+        </label>
+        <label className="field">
+          <span>CCLI song number</span>
+          <input value={info.ccli} maxLength={20} inputMode="numeric" onChange={(e) => changeInfo({ ...info, ccli: e.target.value })} placeholder="For example 1234567" />
+        </label>
+        <label className="field grow">
+          <span>Copyright line</span>
+          <input value={info.copyright} maxLength={200} onChange={(e) => changeInfo({ ...info, copyright: e.target.value })} placeholder="For example © 2020 Name Music" />
+        </label>
+      </div>
       <label className="field grow">
         <span>Lyrics (plain text or ChordPro). Put a heading such as Verse 1 or Chorus on its own line.</span>
         <textarea

@@ -1,4 +1,5 @@
 import { DEFAULT_WELCOME, welcomeLines } from './decks';
+import { creditLine } from './licence';
 import { shortLabel } from './labels';
 import { formatCountdown } from './timers';
 import { flattenFrames } from './presenter';
@@ -38,6 +39,8 @@ export interface ViewExtras {
   readonly share: { readonly name: string; readonly audio: boolean } | null;
   /** A prop shown over the slides (a name bar or a logo), or null. */
   readonly prop: PropView | null;
+  /** Show a credit line on the first slide of each song. */
+  readonly showCredit?: boolean;
 }
 
 export const DEFAULT_EXTRAS: ViewExtras = { welcome: DEFAULT_WELCOME, defaultBackground: DEFAULT_BACKGROUND, timers: {}, message: null, share: null, prop: null };
@@ -87,7 +90,11 @@ function frameToLyrics(
     slideNumber: frame.slideIndex + 1,
     slideCount: section.slides.length,
     songSlideNumber: songSlideIndex(song, frame.sectionIndex, frame.slideIndex) + 1,
-    songSlideCount: slideTotal(song)
+    songSlideCount: slideTotal(song),
+    credit:
+      extras.showCredit === true && item?.kind === 'song' && songSlideIndex(song, frame.sectionIndex, frame.slideIndex) === 0
+        ? creditLine({ author: song.author, ccli: song.ccli ?? null, copyright: song.copyright ?? null })
+        : null
   };
 }
 

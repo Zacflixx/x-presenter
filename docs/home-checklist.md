@@ -34,6 +34,12 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] Import a real OpenLP (.xml) song and a FreeShow (.show) song: sections and order look right.
 - [ ] Services: make, duplicate, switch. Close and reopen: everything is kept and it resumes where you were.
 
+## Licence details
+- [ ] Edit a song: type a writer, CCLI number and copyright. Save. Reopen: they are still there, and the lyrics are unchanged.
+- [ ] File, Licence report: the song you just showed is listed for the right day. Copy list pastes neatly into a spreadsheet. Save as CSV opens in Excel.
+- [ ] Tick the credit line: small print shows on the first slide of the song only, readable on the projector, and on the stage display too.
+- [ ] A song with no CCLI number is marked as missing in the report.
+
 ## Timers and messages
 - [ ] A Countdown item runs on the projector.
 - [ ] A quick message shows along the bottom and hides again.

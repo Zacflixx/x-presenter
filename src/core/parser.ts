@@ -191,6 +191,8 @@ interface ChordProResult {
   title: string | null;
   author: string | null;
   key: string | null;
+  ccli: string | null;
+  copyright: string | null;
 }
 
 function parseChordPro(lines: readonly string[]): ChordProResult {
@@ -198,6 +200,8 @@ function parseChordPro(lines: readonly string[]): ChordProResult {
   let title: string | null = null;
   let author: string | null = null;
   let key: string | null = null;
+  let ccli: string | null = null;
+  let copyright: string | null = null;
   let env: Environment | null = null;
   let skipping = false;
 
@@ -242,6 +246,10 @@ function parseChordPro(lines: readonly string[]): ChordProResult {
         if (value && author === null) author = value;
       } else if (name === 'key') {
         if (value) key = value;
+      } else if (name === 'ccli' || name === 'ccli_number' || name === 'ccli_song') {
+        if (value && ccli === null) ccli = value.slice(0, 20);
+      } else if (name === 'copyright') {
+        if (value && copyright === null) copyright = value.slice(0, 200);
       } else if (['comment', 'c', 'comment_italic', 'ci', 'comment_box', 'cb'].includes(name)) {
         if (value) {
           env = null;
@@ -273,7 +281,7 @@ function parseChordPro(lines: readonly string[]): ChordProResult {
     builder.addLine(lyric, env?.kind ?? 'verse');
   }
   builder.close();
-  return { blocks: builder.blocks, title, author, key };
+  return { blocks: builder.blocks, title, author, key, ccli, copyright };
 }
 
 // ---------- entry points ----------
@@ -302,6 +310,8 @@ export function parseSong(source: string, options: ParseOptions = {}): ParsedSon
       title: explicitTitle || result.title || UNTITLED,
       author: result.author,
       key: result.key,
+      ...(result.ccli ? { ccli: result.ccli } : {}),
+      ...(result.copyright ? { copyright: result.copyright } : {}),
       format,
       sections: blocksToSections(result.blocks, maxLines)
     };

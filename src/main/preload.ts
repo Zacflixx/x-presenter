@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from '../core/ipc';
 import type { AppAction, AudioProgress, EditableSong, MenuCommand, OutputName, XPApi } from '../core/ipc';
 import type { PassageResult } from '../core/bible';
+import type { ReportRow } from '../core/licence';
 import type { FeedResult } from '../core/xalt';
 import type { AppSnapshot, AudioDevice, FollowStatus, AudioStatus, MediaRef, SetlistItem, ShareSource, ShareStatus, SlideView, StageView } from '../core/types';
 
@@ -32,6 +33,8 @@ const api: XPApi = {
   onMenu: (callback) => subscribe<MenuCommand>(CHANNELS.menu, callback),
   fetchXalt: () => ipcRenderer.invoke(CHANNELS.fetchXalt) as Promise<FeedResult>,
   lookupBible:(reference) => ipcRenderer.invoke(CHANNELS.bibleLookup, reference) as Promise<PassageResult>,
+  getLicenceReport: (from, to) => ipcRenderer.invoke(CHANNELS.getLicenceReport, from, to) as Promise<readonly ReportRow[]>,
+  saveTextFile: (suggestedName, text) => ipcRenderer.invoke(CHANNELS.saveTextFile, suggestedName, text) as Promise<boolean>,
   listShareSources: () => ipcRenderer.invoke(CHANNELS.shareSources) as Promise<ShareSource[]>,
   getShareStatus: () => ipcRenderer.invoke(CHANNELS.getShareStatus) as Promise<ShareStatus>,
   onShareStatus: (callback) => subscribe<ShareStatus>(CHANNELS.shareStatus, callback),

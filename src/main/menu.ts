@@ -46,6 +46,7 @@ export function buildMenu(ctx: MenuContext): Menu {
         { label: 'Import songs...', accelerator: 'CmdOrCtrl+O', click: () => ctx.send('import-songs') },
         { label: 'Xalt setlist...', click: () => ctx.send('import-xalt') },
         { label: 'Song library...', click: () => ctx.send('open-library') },
+        { label: 'Licence report...', click: () => ctx.send('open-licence') },
         { type: 'separator' },
         { label: 'Services...', click: () => ctx.send('open-services') },
         { label: 'Appearance...', click: () => ctx.send('open-appearance') },

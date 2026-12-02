@@ -199,6 +199,8 @@ export interface Song {
   readonly itemKind?: ItemKind;
   /** Most lines on one slide (Reflow). The default is used when this is not set. */
   readonly maxLines?: number;
+  readonly ccli?: string;
+  readonly copyright?: string;
 }
 
 export type SongFormat = 'plain' | 'chordpro';
@@ -209,6 +211,9 @@ export interface ParsedSong {
   readonly key: string | null;
   readonly format: SongFormat;
   readonly sections: readonly Section[];
+  /** CCLI song number and copyright line, from the song's {ccli} and {copyright} lines. */
+  readonly ccli?: string;
+  readonly copyright?: string;
 }
 
 export interface SetlistItemBase {
@@ -262,6 +267,8 @@ export interface LyricsView {
   /** Position within the whole song (1-based). */
   readonly songSlideNumber: number;
   readonly songSlideCount: number;
+  /** A small credit line (writer, copyright, CCLI number) for the first slide of a song, when switched on. */
+  readonly credit?: string | null;
 }
 
 export type SlideView =
@@ -478,6 +485,8 @@ export interface AppSettings {
   readonly audioDevice: AudioDevice | null;
   /** The Xalt link with its secret part hidden, or null when no link is saved. The real link never leaves the main process. */
   readonly xaltLink: string | null;
+  /** Show a small credit line on the first slide of each song. */
+  readonly showCredit: boolean;
 }
 
 export interface AppSnapshot {

@@ -297,6 +297,7 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 .stage-content { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6% 8%; }
 .stage-text { width: 100%; max-width: 81.25%; height: 100%; }
 .stage-message { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); max-width: 90%; padding: 1.2cqh 3cqw; border-radius: 1cqh; background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 4.6cqh; font-weight: 600; text-align: center; z-index: 4; }
+.stage-credit { position: absolute; left: 50%; bottom: 1.6cqh; transform: translateX(-50%); max-width: 92%; text-align: center; font-size: 2.7cqh; line-height: 1.25; opacity: 0.92; z-index: 4; text-shadow: var(--stage-shadow, none); }
 .prop { position: absolute; z-index: 3; }
 .prop-logo img { display: block; width: 100%; height: auto; }
 .prop-text { background: rgba(0, 0, 0, 0.74); border-left: 0.8cqw solid var(--accent); padding: 1.6cqh 2cqw; color: #fff; width: max-content; }
@@ -357,6 +358,12 @@ kbd { font: 600 11px/1 var(--font); color: var(--text2); background: var(--line-
 .fold-title:hover:not(:disabled) { background: none; }
 
 /* ---------- slide size ---------- */
+.licence-table { width: 100%; border-collapse: collapse; }
+.licence-table th { text-align: left; padding: 4px 8px 4px 0; color: var(--text2); font-weight: 600; white-space: nowrap; }
+.licence-table td { padding: 4px 8px 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.licence-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.licence-scroll { max-height: 42vh; overflow: auto; }
+.missing { color: var(--gold); }
 .size-pick { display: inline-flex; align-items: center; gap: 6px; }
 .size-pick input[type="range"] { width: 90px; min-height: 18px; padding: 0; }
 

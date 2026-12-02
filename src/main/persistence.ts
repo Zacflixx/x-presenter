@@ -29,6 +29,8 @@ export interface StoredScreen {
 /** Kept under its old name too, since the projector was the first screen. */
 export type StoredProjector = StoredScreen;
 
+import { parseUsage } from '../core/licence';
+import type { UsageEntry } from '../core/licence';
 import { checkLink } from '../core/xalt';
 
 export interface StoredSettings {
@@ -45,6 +47,10 @@ export interface StoredSettings {
   readonly audioDevice: AudioDevice | null;
   /** The private Xalt setlist link. Kept only in the main process. */
   readonly xaltLink: string | null;
+  /** Show a small credit line on the first slide of each song. */
+  readonly showCredit: boolean;
+  /** Songs shown, one entry per song per day, for the licence report. */
+  readonly usage: readonly UsageEntry[];
 }
 
 export interface StoredData {
@@ -319,7 +325,9 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
       showChords: st.showChords === true,
       props: parseProps(st.props) ?? SAMPLE_PROPS,
       audioDevice: parseAudioDevice(st.audioDevice),
-      xaltLink: typeof st.xaltLink === 'string' && checkLink(st.xaltLink).ok ? st.xaltLink : null
+      xaltLink: typeof st.xaltLink === 'string' && checkLink(st.xaltLink).ok ? st.xaltLink : null,
+      showCredit: st.showCredit === true,
+      usage: parseUsage(st.usage)
     }
   };
 }

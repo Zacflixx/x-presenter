@@ -65,12 +65,14 @@ function Frame({
   message,
   prop,
   animate,
+  credit = null,
   children
 }: {
   style: StageStyle;
   message: string | null;
   prop: PropView | null;
   animate: boolean;
+  credit?: string | null;
   children?: React.ReactNode;
 }): React.JSX.Element {
   const dark = style.textColor !== '#ffffff';
@@ -82,6 +84,7 @@ function Frame({
       <Backdrop style={style} playVideo={animate} />
       <div className="stage-content">{children}</div>
       {prop ? <PropBox prop={prop} /> : null}
+      {credit ? <div className="stage-credit">{credit}</div> : null}
       {message ? <div className="stage-message">{message}</div> : null}
     </div>
   );
@@ -142,7 +145,7 @@ export function Stage({ view, onFit, animate = false }: StageProps): React.JSX.E
     );
   }
   return (
-    <Frame style={view.style} message={view.message} prop={view.prop} animate={animate}>
+    <Frame style={view.style} message={view.message} prop={view.prop} animate={animate} credit={view.credit ?? null}>
       <TextWithPicture lines={view.lines} image={view.image} onFit={onFit} />
     </Frame>
   );

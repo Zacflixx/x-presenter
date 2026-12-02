@@ -1,4 +1,5 @@
 import type { PassageResult } from './bible';
+import type { ReportRow } from './licence';
 import type { PresenterCommand } from './presenter';
 import type { FeedResult, XaltService } from './xalt';
 import type {
@@ -39,6 +40,8 @@ export const CHANNELS = {
   stageView: 'xp:stage-view',
   menu: 'xp:menu',
   bibleLookup: 'xp:bible-lookup',
+  getLicenceReport: 'xp:get-licence-report',
+  saveTextFile: 'xp:save-text-file',
   shareSources: 'xp:share-sources',
   pickAudio: 'xp:pick-audio',
   audioDevices: 'xp:audio-devices',
@@ -57,6 +60,7 @@ export const CHANNELS = {
 
 /** Commands the native menu sends to the operator window (things only the window can do, such as opening a dialog). */
 export type MenuCommand =
+  | 'open-licence'
   | 'new-song'
   | 'import-songs'
   | 'open-library'
@@ -93,6 +97,8 @@ export type AppAction =
   /** Reflow: how many lines go on one slide. Null goes back to the default. */
   | { readonly type: 'song/reflow'; readonly id: string; readonly maxLines: number | null }
   | { readonly type: 'settings/chords'; readonly show: boolean }
+  /** Show a small credit line (writer, copyright, CCLI number) on the first slide of each song. */
+  | { readonly type: 'settings/credit'; readonly show: boolean }
   | { readonly type: 'setlist/add'; readonly songId: string }
   | { readonly type: 'setlist/remove'; readonly itemId: string }
   | { readonly type: 'setlist/move'; readonly itemId: string; readonly delta: -1 | 1 }
@@ -193,6 +199,10 @@ export interface XPApi {
   onMenu(callback: (command: MenuCommand) => void): () => void;
   /** Looks up a Bible passage such as "Psalm 46:1-3" in the bundled World English Bible. */
   lookupBible(reference: string): Promise<PassageResult>;
+  /** The songs shown between two days (YYYY-MM-DD, inclusive), for the licence report. */
+  getLicenceReport(from: string, to: string): Promise<readonly ReportRow[]>;
+  /** Asks where to save, then writes a text file. Resolves true when it was saved. */
+  saveTextFile(suggestedName: string, text: string): Promise<boolean>;
   /** Fetches the setlists from Xalt using the saved link. */
   fetchXalt(): Promise<FeedResult>;
   /** Lists the screens and windows that can be shared. */
