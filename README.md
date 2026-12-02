@@ -24,6 +24,13 @@ Run `npm run dist`. The installer is `release\X-Presenter-Setup-0.0.1.exe`. It i
 
 Windows may ask to allow network access the first time. Allow it on private networks if you want the phone remote; everything else works without it.
 
+## Also in the app
+
+- **Other service items:** Add item gives you a Notice, a Reading (paste in a passage), a Welcome slide or a Closing blessing. Each splits into slides and works like a song, with cue notes.
+- **Appearance:** set the welcome text and a logo picture, and the default background (colour, gradient or picture). Songs and items can have their own background. Text colour and a dark layer are chosen automatically so the words always meet WCAG AA contrast.
+- **Services:** the Services button keeps any number of dated services. Create, rename, change the date, duplicate last week's, and switch between them. Songs are shared between services.
+- **Stage display:** the Stage display chip puts the current slide very large, with the next slide below, on another screen for the band and singers. It is optional.
+
 ## Songs and licensing
 
 No lyrics are bundled. Churches bring their own songs and hold their own CCLI licence. Test data in this repo is public domain or invented. Songs are saved on this computer only.
