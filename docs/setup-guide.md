@@ -1,0 +1,71 @@
+# X-Presenter setup guide
+
+For the computer that runs the projector. No admin rights needed.
+
+## 1. Install
+
+1. Run `X-Presenter-Setup-0.0.1.exe` (from `release\` in the project folder, or the copy you were sent).
+2. Windows SmartScreen will warn because the app is not signed yet. Choose **More info**, then **Run anyway**.
+3. Choose the install folder if you want, then Install. It installs for your user only.
+4. Start it from the Start menu or the desktop icon.
+
+To run from the project folder instead: open PowerShell there, run `npm install` once, then `npm run dev`.
+
+## 2. Connect the screens
+
+1. Plug in the projector and set Windows to **Extend** these displays (Windows key + P).
+2. In X-Presenter click the **Projector** chip at the top, choose the projector screen, then **Open projector**. It should fill that screen.
+3. Optional: the **Stage** chip does the same for a band or singers' screen (current slide large, next slide, clocks).
+4. If a cable is unplugged, a normal window appears on the main screen and jumps back to full-screen when you plug it in again.
+
+## 3. Make it look like your church
+
+1. File, **Appearance**: set the welcome text, add your logo (PNG) and choose the default background.
+2. The media bin (bottom): import pictures or short MP4 or WebM loops for backgrounds. Text colour and a dark layer are chosen automatically so words stay readable.
+3. Edit, **Messages**: set your quick messages, such as "Please silence your phones".
+
+## 4. Add songs
+
+- **Type or paste:** File, Song library, then paste words or ChordPro.
+- **Import:** File, **Import songs** takes plain text, ChordPro, OpenLP (.xml) and FreeShow (.show).
+- **From Xalt:** see step 6.
+- No lyrics are bundled. Use songs you are licensed to show.
+
+## 5. Build a service
+
+1. File, **Services**: make a service, set the date, duplicate last week's.
+2. Double-click a song in the left list to add it. Use Add item for notices, readings, a welcome slide, a closing blessing or a countdown. Browser, **Scripture** adds a Bible passage (World English Bible).
+3. Drag items to reorder, or Alt + arrow keys.
+4. Everything is saved on the computer and works with no internet.
+
+## 6. Bring the setlist in from Xalt
+
+1. In Xalt open **Your profile**, then **X-Presenter link**, then **Get my X-Presenter link**. It is shown once. Copy it. Do not share it: anyone with it can read your setlists.
+2. In X-Presenter: File, **Xalt setlist**. Paste the link and press **Save and fetch**.
+3. Press **Open in X-Presenter** next to the service you want. Fetch again to pick up changes: the same service and date is rebuilt, not copied.
+4. To stop using it, press **Forget link**. To replace it, make a new one in Xalt.
+
+## 7. Running a service
+
+- **Space** or the arrow keys move on and back. **B** blank, **L** logo, **C** clear. **F12** lists every shortcut.
+- **Phone remote:** click the phone chip and scan the QR code on the same Wi-Fi. If Windows asks about the firewall, allow **private networks**.
+- **Countdown and clock:** Timers & messages on the right.
+- **Share a screen or window** (a YouTube video, for example): the Share tab in the media bin. Drag a Chrome tab into its own window first.
+- **Music:** the Audio tab in the media bin. Pick the output (speakers or HDMI) there. F5 fades it out.
+- **Props:** the Props tab for name bars and logos over the slides. F4 hides them.
+- **Follow along:** the **Follow** button listens through the microphone and moves the slides on as the words are sung. Allow the microphone if Windows asks. Blank, Logo and Clear always win, and any key takes over.
+
+## 8. Before each service
+
+1. Open the projector and stage screens first and check the logo slide shows.
+2. Check the audio output and volume with a track.
+3. Check the phone remote connects.
+4. Press Blank once so nothing shows by surprise.
+
+## If something goes wrong
+
+- **Projector dark:** press **L** for the logo, or click Open projector again. The window reopens and recovers on its own if it crashes.
+- **Wrong screen:** use the Projector chip to choose another, or the Screens menu.
+- **No sound from Share:** tick **Computer sound** before pressing Start sharing, and check the Output device in the Audio tab.
+- **Follow stops:** the button turns amber and says why (for example no microphone). Click it twice to try again.
+- **Lost something:** Ctrl+Z undoes song and setlist edits. Your library is one file, with a backup copy beside it, in `%APPDATA%\x-presenter\`.
