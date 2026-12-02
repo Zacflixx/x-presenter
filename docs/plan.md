@@ -6,10 +6,11 @@ Stack: Electron + React + TypeScript (strict, no `any`) + Vite. Vitest for tests
 
 ## Layout
 
-- `src/core/` pure TypeScript, no Electron or React: song parsing (plain and ChordPro), slide splitting, prose splitting, setlist items and slide order (`decks.ts`, `setlist.ts`), timers (`timers.ts`), backgrounds and contrast maths (`style.ts`), saved services (`services.ts`), OpenLP and FreeShow importers (`importers.ts`), presenter state machine, views for the operator, projector and stage display, remote command validation, shared types. Unit-tested.
-- `src/main/` Electron main process: `model.ts` (single source of truth, undo and redo, timers; no Electron imports, tested), `persistence.ts` (atomic JSON save with backup, upgrades old save files), `outputWindow.ts` (projector and stage display windows), `menu.ts` (native menu bar), `media.ts` (picture import), `remoteServer.ts` and `remotePage.ts` (phone remote), `main.ts`, `preload.ts`.
+- `src/core/` pure TypeScript, no Electron or React: song parsing (plain and ChordPro, with chord positions), slide splitting (Reflow), Bible references and lookup (`bible.ts`), prose splitting, setlist items and slide order (`decks.ts`, `setlist.ts`), timers (`timers.ts`), backgrounds and contrast maths (`style.ts`), saved services (`services.ts`), OpenLP and FreeShow importers (`importers.ts`), presenter state machine, views for the operator, projector and stage display, remote command validation, shared types. Unit-tested.
+- `src/main/` Electron main process: `model.ts` (single source of truth, undo and redo, timers; no Electron imports, tested), `persistence.ts` (atomic JSON save with backup, upgrades old save files), `outputWindow.ts` (projector and stage display windows), `menu.ts` (native menu bar), `media.ts` (picture and video import), `bible.ts` (loads the bundled Bible file), `remoteServer.ts` and `remotePage.ts` (phone remote), `main.ts`, `preload.ts`.
 - `src/renderer/` React. `operator/` is the operator window, `projector/` the projector, `stage/` the stage display, `shared/` the stage drawing, auto-fit text and QR code.
 - `scripts/make-icon.js` draws the app icon from SVG (run by `npm run dist`); `build/` holds the generated icon files.
+- `scripts/build-bible.js` converts the World English Bible USFM files into `resources/bible/web.json` (bundled, 3.9 MB). `scripts/seed-sample.js` fills a sample service for demos.
 
 Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, tests), `npm run build`, `npm run dist` (icon, build, installer).
 
@@ -68,7 +69,11 @@ Last updated: 2 Dec 2026.
 8. Appearance (File menu): add your church logo (PNG) and welcome text. Import a photo in the media bin and click it to use it as a background. Check the words are easy to read on the projector and the dark layer is not too heavy.
 9. Import a real song file from OpenLP (.xml) and from FreeShow (.show) with File, Import songs. Check the sections and order look right.
 10. Services (File menu): make a new one, duplicate it, switch back and forth. Close and reopen the app: it should keep everything and resume where you were.
-11. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
+11. Open a song, press Reflow in the toolbar, try 2 lines and 6 lines per slide, and check the slide count and preview change.
+12. Chords: import or paste a ChordPro song, switch on Chords in the toolbar, open the stage display, and check the chords sit above the right words. Check the main projector never shows chords.
+13. Scripture: Browser, Scripture. Try John 3:16, Psalm 46:1-3, 10-11 and 1 Cor 13. Add one to the service and step through the slides.
+14. Loops: in the media bin choose Import loop and pick a short MP4 or WebM (a phone video or a stock loop). Click it, then check on the projector that it plays, repeats without a gap, and the words are easy to read. Try a very bright clip and a very long one.
+15. Run `npm run dist` and install `release\X-Presenter-Setup-0.0.1.exe`. Check the icon on the installer, the Start menu, the taskbar and the desktop shortcut.
 
 ## Tracker
 
@@ -88,6 +93,11 @@ Built
 - Phone remote: QR code and address; current and next slide, next, previous, blank, logo, clear, jump to section
 - Saving: atomic with backup; old save files are upgraded
 - App icon (original X mark, teal on charcoal) for the windows, taskbar, exe and installer
+- Reflow: lines per slide for each song, with a live preview
+- Chords toggle: chords above the words on the stage display (ChordPro songs)
+- Scripture: World English Bible search by reference (book names, abbreviations, ranges, lists, cross-chapter), added as a Reading
+- Video loops (MP4, WebM): import, poster frame, automatic contrast, plays on the projector, shown in the media bin and the background picker
+- Safety nets: error boundaries on every window, randomised stress tests, defensive loading of saved data
 - Installer: `npm run dist` makes `release/X-Presenter-Setup-0.0.1.exe` (per-user, no admin, unsigned so SmartScreen warns: More info, then Run anyway)
 
 Stubbed (shown in the design, switched off or explained in the app)
