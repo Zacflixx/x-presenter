@@ -359,7 +359,7 @@ export function App(): React.JSX.Element {
       {propEditing !== null ? (
         <PropEditor prop={propEditing === 'new' ? null : propEditing} settings={snapshot.settings} dispatch={dispatch} onClose={() => setPropEditing(null)} />
       ) : null}
-      {scriptureOpen ? <ScriptureDialog dispatch={dispatch} onClose={() => setScriptureOpen(false)} /> : null}
+      {scriptureOpen ? <ScriptureDialog translation={snapshot.settings.bibleTranslation} dispatch={dispatch} onClose={() => setScriptureOpen(false)} /> : null}
       {licenceOpen ? <LicenceDialog showCredit={snapshot.settings.showCredit} dispatch={dispatch} onClose={() => setLicenceOpen(false)} /> : null}
       {xaltOpen ? <XaltDialog snapshot={snapshot} dispatch={dispatch} onClose={() => setXaltOpen(false)} /> : null}
       {reflowSongId ? <ReflowDialog songId={reflowSongId} dispatch={dispatch} onClose={() => setReflowSongId(null)} /> : null}

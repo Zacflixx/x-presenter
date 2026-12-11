@@ -1,26 +1,29 @@
 import { useState } from 'react';
 import type { AppAction } from '../../core/ipc';
-import { passageText } from '../../core/bible';
-import type { PassageResult } from '../../core/bible';
+import { BIBLE_TRANSLATIONS, passageText } from '../../core/bible';
+import type { PassageResult, TranslationId } from '../../core/bible';
 import { Modal } from './Modal';
 
 interface ScriptureDialogProps {
+  /** The translation to start with (remembered from last time). */
+  readonly translation: TranslationId;
   readonly dispatch: (action: AppAction) => void;
   readonly onClose: () => void;
 }
 
 const EXAMPLES = ['John 3:16', 'Psalm 46:1-3, 10-11', '1 Corinthians 13', 'Genesis 1:1-2:3', 'Jude 24-25'];
 
-/** Find a passage in the World English Bible and add it to the service as a reading. */
-export function ScriptureDialog({ dispatch, onClose }: ScriptureDialogProps): React.JSX.Element {
+/** Find a passage in one of the bundled Bibles and add it to the service as a reading. */
+export function ScriptureDialog({ translation: initial, dispatch, onClose }: ScriptureDialogProps): React.JSX.Element {
+  const [translation, setTranslation] = useState<TranslationId>(initial);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<PassageResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [numbers, setNumbers] = useState(false);
 
-  const search = (text: string): void => {
+  const search = (text: string, version: TranslationId = translation): void => {
     setBusy(true);
-    void window.xp.lookupBible(text).then((r) => {
+    void window.xp.lookupBible(text, version).then((r) => {
       setResult(r);
       setBusy(false);
     });
@@ -35,6 +38,24 @@ export function ScriptureDialog({ dispatch, onClose }: ScriptureDialogProps): Re
           search(query);
         }}
       >
+        <label className="field">
+          <span>Translation</span>
+          <select
+            value={translation}
+            onChange={(e) => {
+              const next = e.target.value as TranslationId;
+              setTranslation(next);
+              dispatch({ type: 'settings/bible', translation: next });
+              if (query.trim() !== '') search(query, next);
+            }}
+          >
+            {BIBLE_TRANSLATIONS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.abbreviation}: {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="grow field">
           <span>Passage, for example John 3:16 or Psalm 46:1-3</span>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="John 3:16" maxLength={100} />
@@ -85,7 +106,7 @@ export function ScriptureDialog({ dispatch, onClose }: ScriptureDialogProps): Re
         </>
       ) : null}
 
-      <p className="muted2">World English Bible (WEB). Public domain, so it is free to display in services.</p>
+      <p className="muted2">{BIBLE_TRANSLATIONS.find((t) => t.id === translation)?.note ?? ''}</p>
       <div className="row end">
         <button type="button" onClick={onClose}>
           Close

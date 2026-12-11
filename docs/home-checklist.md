@@ -34,6 +34,7 @@ Tick these off when you are home with the projector. Nothing here has been tried
 - [ ] Share a PowerPoint slideshow window or Canva present mode: it shows on the projector (see the Share steps).
 - [ ] Double-click a song slide, change a word, press Enter: it saves. Open the song in the library: the change is there. Esc cancels, clicking away saves.
 - [ ] Scripture: John 3:16, Psalm 46:1-3, 10-11, 1 Corinthians 13 add as readings and step through.
+- [ ] Scripture translations: switch between WEB, WEBBE, BSB, KJV and ASV. John 3:16 changes wording; the slide title shows which translation. Close and reopen: your last choice is kept.
 - [ ] Import a real OpenLP (.xml) song and a FreeShow (.show) song: sections and order look right.
 - [ ] Services: make, duplicate, switch. Close and reopen: everything is kept and it resumes where you were.
 

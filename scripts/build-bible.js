@@ -1,5 +1,6 @@
-// Converts the World English Bible (USFM files from ebible.org, public domain) into one compact JSON file.
-// Usage:  node scripts/build-bible.js <folder with the *.usfm files> <output.json>
+// Converts a public-domain Bible (USFM files from ebible.org) into one compact JSON file.
+// Usage:  node scripts/build-bible.js <folder with the *.usfm files> <output.json> [name] [abbreviation] [licence] [source]
+// With no name, it builds the World English Bible as before.
 // Only the 66 books of the usual canon are kept. Notes, Strong's numbers and headings are removed.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,6 +21,8 @@ function clean(text) {
     .replace(/\\x\s.*?\\x\*/gs, '') // cross references
     .replace(/\\\+?w\s+([^|\\]*?)\|[^\\]*?\\\+?w\*/g, '$1') // words with Strong's numbers
     .replace(/\\\+?[a-z]+\d*\*?/gi, '') // any other inline marker, keeping the words inside
+    .replace(/¶\s*/g, '') // paragraph marks (the KJV has them)
+    .replace(/\[(Selah)\]?/g, '$1') // the ASV prints an unclosed "[Selah"
     .replace(/\s+/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .trim();
@@ -65,22 +68,23 @@ function parseBook(usfm) {
   return chapters.map((c) => Array.from(c ?? [], (v) => v ?? ''));
 }
 
-const [dir, out] = process.argv.slice(2);
+const [dir, out, name, abbreviation, licence, source] = process.argv.slice(2);
 if (!dir || !out) throw new Error('Usage: node scripts/build-bible.js <usfm folder> <output.json>');
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.usfm'));
 const books = [];
 for (const id of CANON) {
-  const file = files.find((f) => f.includes(`-${id}eng-web`));
+  // ebible names each book like 02-GENeng-web.usfm or 41-MATengbsb.usfm.
+  const file = files.find((f) => f.startsWith(`${f.split('-')[0]}-${id}`) && /^\d{2,3}-/.test(f));
   if (!file) throw new Error(`Missing book ${id}`);
   const chapters = parseBook(fs.readFileSync(path.join(dir, file), 'utf8'));
   if (chapters.length === 0) throw new Error(`No chapters found in ${id}`);
   books.push({ id, chapters });
 }
 const data = {
-  name: 'World English Bible',
-  abbreviation: 'WEB',
-  licence: 'Public domain. The World English Bible is not copyrighted; the name "World English Bible" is reserved for faithful copies.',
-  source: 'https://ebible.org (eng-web USFM, Classic edition using "Yahweh")',
+  name: name || 'World English Bible',
+  abbreviation: abbreviation || 'WEB',
+  licence: licence || 'Public domain. The World English Bible is not copyrighted; the name "World English Bible" is reserved for faithful copies.',
+  source: source || 'https://ebible.org (eng-web USFM, Classic edition using "Yahweh")',
   books
 };
 fs.mkdirSync(path.dirname(out), { recursive: true });

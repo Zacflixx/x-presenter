@@ -47,7 +47,7 @@ Dragging, duplicating or removing slides in a service gives that song its own or
 ## 5. Build a service
 
 1. File, **Services**: make a service, set the date, duplicate last week's.
-2. Double-click a song in the left list to add it. Use Add item for notices, readings, a welcome slide, a closing blessing or a countdown. Browser, **Scripture** adds a Bible passage (World English Bible).
+2. Double-click a song in the left list to add it. Use Add item for notices, readings, a welcome slide, a closing blessing or a countdown. Browser, **Scripture** adds a Bible passage. Choose the translation at the top: World English Bible (WEB, and a British Edition with UK spelling), Berean Standard Bible (BSB), King James Version (KJV) or American Standard Version (ASV). All are public domain; the KJV is the exception in the UK, where Crown letters patent apply, so check the guidance from Cambridge University Press if you rely on it. The last one you used is remembered.
 3. Drag items to reorder, or Alt + arrow keys.
 4. Everything is saved on the computer and works with no internet.
 

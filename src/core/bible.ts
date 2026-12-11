@@ -1,5 +1,25 @@
 // Bible references and passages. Pure TypeScript: the text itself comes from a data file loaded elsewhere.
 
+/** The Bibles bundled with the app. All are public domain (the KJV with a UK exception, see its note). */
+export const BIBLE_TRANSLATIONS = [
+  { id: 'web', name: 'World English Bible', abbreviation: 'WEB', note: 'Modern English. Public domain.' },
+  { id: 'webbe', name: 'World English Bible, British Edition', abbreviation: 'WEBBE', note: 'Modern English with UK spelling. Public domain.' },
+  { id: 'bsb', name: 'Berean Standard Bible', abbreviation: 'BSB', note: 'Modern English. Public domain since 2023.' },
+  {
+    id: 'kjv',
+    name: 'King James Version',
+    abbreviation: 'KJV',
+    note: 'Public domain outside the UK. In the UK it is under Crown letters patent (Cambridge University Press, Oxford University Press and Collins hold the printing rights), so check their guidance for your use.'
+  },
+  { id: 'asv', name: 'American Standard Version (1901)', abbreviation: 'ASV', note: 'Classic English. Public domain.' }
+] as const;
+
+export type TranslationId = (typeof BIBLE_TRANSLATIONS)[number]['id'];
+
+export function isTranslationId(value: unknown): value is TranslationId {
+  return typeof value === 'string' && BIBLE_TRANSLATIONS.some((t) => t.id === value);
+}
+
 export interface BibleBook {
   readonly id: string;
   /** chapters[c - 1][v - 1] is the text of verse v in chapter c. Empty text means the translation leaves that verse out. */

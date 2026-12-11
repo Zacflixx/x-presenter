@@ -25,7 +25,7 @@ import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, ImportedSlide, MediaRef, RemoteInfo } from '../core/types';
 import { AudioHost } from './audioHost';
 import { FollowHost } from './followHost';
-import { findPassage } from './bible';
+import { biblePath, findPassage } from './bible';
 import { installShareHandler, listShareSources, webContentsOfFrame } from './share';
 import { importAudio, importImage, importImageBuffer, importVideo, MEDIA_EXTENSIONS } from './media';
 import { readPptx } from './pptx';
@@ -452,8 +452,8 @@ function registerIpc(): void {
       return false;
     }
   });
-  ipcMain.handle(CHANNELS.bibleLookup,(_e, reference: unknown) =>
-    typeof reference === 'string' && reference.length <= 100 ? findPassage(reference) : { ok: false, error: 'Type a reference, for example John 3:16.' }
+  ipcMain.handle(CHANNELS.bibleLookup, (_e, reference: unknown, translation: unknown) =>
+    typeof reference === 'string' && reference.length <= 100 ? findPassage(reference, biblePath(translation)) : { ok: false, error: 'Type a reference, for example John 3:16.' }
   );
   ipcMain.on(CHANNELS.dispatch, (_e, action: AppAction) => {
     try {

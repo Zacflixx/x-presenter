@@ -29,6 +29,8 @@ export interface StoredScreen {
 /** Kept under its old name too, since the projector was the first screen. */
 export type StoredProjector = StoredScreen;
 
+import { isTranslationId } from '../core/bible';
+import type { TranslationId } from '../core/bible';
 import { DEFAULT_CUES, parseCues } from '../core/cues';
 import type { StageCue } from '../core/cues';
 import { parseUsage } from '../core/licence';
@@ -51,6 +53,8 @@ export interface StoredSettings {
   readonly xaltLink: string | null;
   /** Saved cues for the stage display. */
   readonly stageCues: readonly StageCue[];
+  /** The Bible translation the Scripture window starts with. */
+  readonly bibleTranslation: TranslationId;
   /** Show a small credit line on the first slide of each song. */
   readonly showCredit: boolean;
   /** Off for a church that does not use CCLI: hides the licence tools and stops noting songs shown. */
@@ -339,6 +343,7 @@ export function parseStoredData(raw: unknown, deps: LoadDeps): StoredData | null
       audioDevice: parseAudioDevice(st.audioDevice),
       xaltLink: typeof st.xaltLink === 'string' && checkLink(st.xaltLink).ok ? st.xaltLink : null,
       stageCues: parseCues(st.stageCues) ?? DEFAULT_CUES,
+      bibleTranslation: isTranslationId(st.bibleTranslation) ? st.bibleTranslation : 'web',
       showCredit: st.showCredit === true,
       licenceTools: st.licenceTools !== false,
       usage: parseUsage(st.usage)

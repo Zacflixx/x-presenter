@@ -5,6 +5,7 @@ import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
 import { hear as hearSpeech, START_FOLLOW } from '../core/follow';
+import { isTranslationId } from '../core/bible';
 import { cleanCue, cueNeedsRedraw, cueView, MAX_CUES, startCue } from '../core/cues';
 import type { ActiveCue } from '../core/cues';
 import { DEFAULT_CUES } from '../core/cues';
@@ -220,6 +221,7 @@ export class AppModel {
         audioDevice: null,
         xaltLink: null,
         stageCues: DEFAULT_CUES,
+        bibleTranslation: 'web',
         showCredit: false,
         licenceTools: true,
         usage: []
@@ -298,7 +300,8 @@ export class AppModel {
       xaltLink: this.settings.xaltLink === null ? null : maskLink(this.settings.xaltLink),
       showCredit: this.settings.showCredit,
       licenceTools: this.settings.licenceTools,
-      stageCues: this.settings.stageCues
+      stageCues: this.settings.stageCues,
+      bibleTranslation: this.settings.bibleTranslation
     };
   }
 
@@ -645,6 +648,12 @@ export class AppModel {
         this.activeCue = startCue({ id: null, text: clean.text, mode: clean.mode, minutes: clean.minutes }, this.nowMs());
         break;
       }
+      case 'settings/bible':
+        if (isTranslationId(action.translation)) {
+          this.settings = { ...this.settings, bibleTranslation: action.translation };
+          this.saveNow();
+        }
+        break;
       case 'settings/credit':
         this.settings = { ...this.settings, showCredit: action.show === true };
         this.saveNow();

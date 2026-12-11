@@ -1,4 +1,5 @@
 // Shared types. Pure TypeScript: no Electron or React imports anywhere in src/core.
+import type { TranslationId } from './bible';
 import type { CueMode, StageCue, StageCueView } from './cues';
 import type { XaltConnectInfo } from './xaltApi';
 
@@ -518,6 +519,8 @@ export interface AppSettings {
   readonly xaltLink: string | null;
   /** Saved cues for the stage display. */
   readonly stageCues: readonly StageCue[];
+  /** The Bible translation the Scripture window starts with. */
+  readonly bibleTranslation: TranslationId;
   /** Show a small credit line on the first slide of each song. */
   readonly showCredit: boolean;
   /** The church uses CCLI (or another song licence): shows the licence report, the CCLI and copyright boxes and the credit line. */

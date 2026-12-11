@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lookupPassage } from '../core/bible';
-import type { BibleData, PassageResult } from '../core/bible';
+import { isTranslationId, lookupPassage } from '../core/bible';
+import type { BibleData, PassageResult, TranslationId } from '../core/bible';
 
-/** Where the bundled World English Bible file lives, from the compiled main process folder. */
-export const BIBLE_PATH = join(__dirname, '..', '..', '..', 'resources', 'bible', 'web.json');
+/** Where the bundled Bible files live, from the compiled main process folder. */
+export const BIBLE_DIR = join(__dirname, '..', '..', '..', 'resources', 'bible');
+export const BIBLE_PATH = join(BIBLE_DIR, 'web.json');
 
-let cache: BibleData | null = null;
+/** Each Bible is read the first time it is needed, then kept in memory. */
+const cache = new Map<string, BibleData>();
 
 function isBibleData(value: unknown): value is BibleData {
   if (typeof value !== 'object' || value === null) return false;
@@ -16,11 +18,18 @@ function isBibleData(value: unknown): value is BibleData {
 
 /** Reads the Bible file the first time it is needed, then keeps it in memory. */
 export function loadBible(path: string = BIBLE_PATH): BibleData {
-  if (cache && path === BIBLE_PATH) return cache;
+  const known = cache.get(path);
+  if (known) return known;
   const parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown;
   if (!isBibleData(parsed)) throw new Error('The Bible file is not in the expected format.');
-  if (path === BIBLE_PATH) cache = parsed;
+  cache.set(path, parsed);
   return parsed;
+}
+
+/** The file of a bundled translation. An unknown name falls back to the World English Bible. */
+export function biblePath(translation: unknown, dir: string = BIBLE_DIR): string {
+  const id: TranslationId = isTranslationId(translation) ? translation : 'web';
+  return join(dir, `${id}.json`);
 }
 
 /** Looks up a typed reference such as "Psalm 46:1-3". Never throws: problems come back as a message. */

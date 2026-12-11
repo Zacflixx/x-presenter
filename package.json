@@ -28,7 +28,7 @@
     "files": [
       "dist/**/*",
       "build/icon.png",
-      "resources/bible/web.json",
+      "resources/bible/*.json",
       "resources/vosk/model.tar.gz",
       "package.json"
     ],

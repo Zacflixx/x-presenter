@@ -1,6 +1,7 @@
 import type { PassageResult } from './bible';
 import type { CueMode } from './cues';
 import type { ReportRow } from './licence';
+import type { TranslationId } from './bible';
 import type { PresenterCommand } from './presenter';
 import type { FeedResult, XaltService, XaltSong } from './xalt';
 import type { Reply, XaltLibrarySong, XaltServiceSummary } from './xaltApi';
@@ -117,6 +118,8 @@ export type AppAction =
   | { readonly type: 'stagecue/show'; readonly id: string | null }
   /** Show a cue straight away without saving it. */
   | { readonly type: 'stagecue/now'; readonly text: string; readonly mode: CueMode; readonly minutes: number | null }
+  /** The Bible translation the Scripture window starts with. */
+  | { readonly type: 'settings/bible'; readonly translation: TranslationId }
   /** Switch the CCLI and licence tools on or off for this church. */
   | { readonly type: 'settings/licence'; readonly on: boolean }
   | { readonly type: 'setlist/add'; readonly songId: string }
@@ -224,7 +227,8 @@ export interface XPApi {
   onStageView(callback: (view: StageView) => void): () => void;
   onMenu(callback: (command: MenuCommand) => void): () => void;
   /** Looks up a Bible passage such as "Psalm 46:1-3" in the bundled World English Bible. */
-  lookupBible(reference: string): Promise<PassageResult>;
+  /** Looks up a passage in one of the bundled Bibles (the World English Bible if none is named). */
+  lookupBible(reference: string, translation?: TranslationId): Promise<PassageResult>;
   /** Sign in with Xalt: shows a code and opens Xalt in the browser. Progress arrives in the snapshot. */
   xaltConnectStart(): Promise<void>;
   xaltConnectCancel(): Promise<void>;
