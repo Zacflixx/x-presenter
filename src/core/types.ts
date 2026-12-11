@@ -416,6 +416,10 @@ export interface SongOverview {
   readonly cue: string | null;
   /** True when the slides of this song have a custom order in this service. */
   readonly customOrder: boolean;
+  /** The library song behind this item, for a song item. */
+  readonly songId?: string | null;
+  /** True when the song has chords (so it can be transposed). */
+  readonly hasChords?: boolean;
   readonly slides: readonly GridSlide[];
   readonly sections: readonly OutlineSection[];
   readonly currentSlide: number;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { withSongInfo } from '../../core/licence';
 import { parseSong } from '../../core/parser';
+import { hasChords, songKeyOf, transposeSource } from '../../core/transpose';
 import type { Background } from '../../core/types';
 import { BackgroundPicker } from './BackgroundPicker';
 import { Modal } from './Modal';
@@ -62,6 +63,19 @@ export function SongEditor({ initial, defaultBackground, licenceTools, onSave, o
           </>
         ) : null}
       </div>
+      {hasChords(source) ? (
+        <div className="row wrap" role="group" aria-label="Transpose">
+          <span className="muted2">Key</span>
+          <strong aria-live="polite">{songKeyOf(source) ?? '?'}</strong>
+          <button type="button" className="sm" onClick={() => setSource((s) => transposeSource(s, -1))} aria-label="Transpose down a semitone">
+            Down
+          </button>
+          <button type="button" className="sm" onClick={() => setSource((s) => transposeSource(s, 1))} aria-label="Transpose up a semitone">
+            Up
+          </button>
+          <span className="muted2">Moves every chord and the key by a semitone. The words stay the same. Save to keep it.</span>
+        </div>
+      ) : null}
       <label className="field grow">
         <span>Lyrics (plain text or ChordPro). Put a heading such as Verse 1 or Chorus on its own line.</span>
         <textarea

@@ -252,6 +252,12 @@ export function SlideGrid({ view, dispatch, onEdit, onEditItem, onReflow }: Slid
     ...(song.itemKind === 'song'
       ? ([
           { label: 'Reflow lines per slide...', onSelect: onReflow },
+          ...(song.songId && song.hasChords
+            ? ([
+                { label: 'Transpose up a semitone', onSelect: () => song.songId && dispatch({ type: 'song/transpose', id: song.songId, steps: 1 }) },
+                { label: 'Transpose down a semitone', onSelect: () => song.songId && dispatch({ type: 'song/transpose', id: song.songId, steps: -1 }) }
+              ] as readonly MenuEntry[])
+            : []),
           'separator',
           { label: 'Duplicate slide', onSelect: () => dispatch({ type: 'item/slideDuplicate', itemId: song.itemId, index }) },
           { label: 'Move earlier', hint: 'Alt ←', disabled: index === 0, onSelect: () => move(index, index - 1) },

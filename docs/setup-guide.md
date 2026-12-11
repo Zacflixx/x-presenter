@@ -41,6 +41,9 @@ To run from the project folder instead: open PowerShell there, run `npm install`
 ### Custom slide order
 Dragging, duplicating or removing slides in a service gives that song its own order for that service. If you later change the song so it has a different number of slides (new words, or Reflow), that order no longer fits, so X-Presenter resets it to the song's own order and tells you. **Restore song order** (above the slides) does it by hand.
 
+### Changing key (transposing)
+For a song with chords, the song editor shows its key with **Down** and **Up** buttons: each click moves every chord and the {key} line by a semitone (D/F# becomes E/G#, and so on), spelled the usual way for the new key. The words never change. Save to keep it. During a service, right-click a slide of the song and choose **Transpose up** or **down** a semitone. The change is made to the song in the library, and Ctrl+Z undoes it. The band sees the new chords on the stage display (with Chords on); the congregation sees only the words.
+
 ### Fix a word without leaving the slides
 **Double-click a slide** to edit its words right there. Press **Enter** or click away to save, **Shift + Enter** for a new line, **Esc** to cancel. The change is saved into the song in the library, so every service uses it (Ctrl+Z undoes it). Chords are shown as typed, for example [G]. Notices and readings open their own editor instead. Right-click a slide, Edit these words here, does the same.
 

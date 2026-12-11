@@ -206,6 +206,8 @@ function overview(
     author: song.author,
     cue: item.cue ?? null,
     customOrder: item.kind === 'song' && item.order !== undefined,
+    songId: item.kind === 'song' ? item.songId : null,
+    hasChords: song.sections.some((s) => s.slides.some((slide) => slide.chords !== undefined)),
     slides,
     sections: sectionChips(song, current, itemIndex),
     currentSlide: Math.max(0, slides.findIndex((s) => s.current))

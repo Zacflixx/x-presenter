@@ -160,6 +160,8 @@ export type AppAction =
   /** Drag and drop of slides within a song, for this service only. Positions are in the arranged order. */
   | { readonly type: 'item/slideMove'; readonly itemId: string; readonly from: number; readonly to: number }
   | { readonly type: 'item/slideReset'; readonly itemId: string }
+  /** Move every chord in a song up or down by some semitones (and its key). Changes the song in the library. */
+  | { readonly type: 'song/transpose'; readonly id: string; readonly steps: number }
   /** Change the words of one slide. The change is made in the song itself (the library), so it applies to every service. */
   | { readonly type: 'song/editSlide'; readonly itemId: string; readonly sectionIndex: number; readonly slideIndex: number; readonly text: string }
   /** Repeat a slide straight after itself, or leave it out, for this service only. `index` is the arranged position. */

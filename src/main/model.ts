@@ -1,5 +1,6 @@
 import { deckOf, duplicateInOrder, moveInOrder, removeFromOrder, slideCount } from '../core/decks';
 import { replaceSlideText } from '../core/edit';
+import { hasChords, transposeSource } from '../core/transpose';
 import { isMediaName, isPictureName, isVideoName } from '../core/media';
 import { cleanProp, MAX_PROPS, SAMPLE_PROPS } from '../core/props';
 import type { AppAction, EditableSong } from '../core/ipc';
@@ -148,6 +149,7 @@ function isUndoable(action: AppAction): boolean {
     case 'item/slideReset':
     case 'xalt/songs':
     case 'song/editSlide':
+    case 'song/transpose':
     case 'item/slideDuplicate':
     case 'item/slideRemove':
     case 'setlist/duplicate':
@@ -727,6 +729,24 @@ export class AppModel {
       case 'xalt/songs':
         problem = this.addXaltSongs(action.songs, action.toService === true);
         break;
+      case 'song/transpose': {
+        const record = this.records.get(action.id);
+        const steps = Number.isFinite(action.steps) ? Math.round(action.steps) % 12 : 0;
+        if (!record) {
+          problem = 'That song could not be found.';
+          break;
+        }
+        if (!hasChords(record.source)) {
+          problem = 'That song has no chords to move.';
+          break;
+        }
+        if (steps !== 0) {
+          this.putSong(action.id, record.title, transposeSource(record.source, steps), record.background, record.maxLines);
+          this.afterItemsChange();
+          problem = this.takeOrdersNote();
+        }
+        break;
+      }
       case 'song/editSlide':
         problem = this.editSlide(action.itemId, action.sectionIndex, action.slideIndex, action.text);
         break;
