@@ -35,6 +35,21 @@ function busyModel(): AppModel {
   return model;
 }
 
+describe('AppModel: what the phone remote sees', () => {
+  it('lists the shared screen, the props and the music', () => {
+    const model = busyModel();
+    const view = model.remoteView();
+    expect(view.remote.share).toBeNull();
+    expect(view.remote.props.map((p) => p.name)).toContain('Speaker');
+    expect(view.remote.activePropId).toBe(model.snapshot().activePropId);
+    expect(view.remote.audio).toEqual({ name: 'Track', playing: true });
+    model.dispatch({ type: 'audio/toggle' });
+    expect(model.remoteView().remote.audio?.playing).toBe(false);
+    model.dispatch({ type: 'prop/show', id: null });
+    expect(model.remoteView().remote.activePropId).toBeNull();
+  });
+});
+
 describe('AppModel: Clear All and Clear Slide', () => {
   it('Clear All takes off the text, the prop, the message and the music, and pressing it again keeps it clear', () => {
     const model = busyModel();

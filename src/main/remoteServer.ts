@@ -5,10 +5,9 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
 import { isPictureName, isVideoName } from '../core/media';
-import type { PresenterCommand } from '../core/presenter';
 import { resolveRange } from '../core/range';
-import { parseRemoteCommand } from '../core/remote';
-import type { OperatorView, ShareStatus, SlideView, StageView } from '../core/types';
+import { parseRemoteCommand, type RemoteCommand, type RemoteView } from '../core/remote';
+import type { ShareStatus, SlideView, StageView } from '../core/types';
 import { DISPLAY_SHIM } from './displayShim';
 import { REMOTE_PAGE } from './remotePage';
 
@@ -24,8 +23,8 @@ export interface DisplayOptions {
 export interface RemoteServerOptions {
   readonly token: string;
   readonly preferredPort: number;
-  readonly getView: () => OperatorView;
-  readonly onCommand: (command: PresenterCommand) => void;
+  readonly getView: () => RemoteView;
+  readonly onCommand: (command: RemoteCommand) => void;
   readonly display?: DisplayOptions;
 }
 

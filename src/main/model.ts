@@ -7,6 +7,7 @@ import type { AppAction, EditableSong } from '../core/ipc';
 import { parseSong, UNTITLED } from '../core/parser';
 import { hear as hearSpeech, START_FOLLOW } from '../core/follow';
 import { isTranslationId } from '../core/bible';
+import type { RemoteView } from '../core/remote';
 import { cleanCue, cueNeedsRedraw, cueView, MAX_CUES, startCue } from '../core/cues';
 import type { ActiveCue } from '../core/cues';
 import { DEFAULT_CUES } from '../core/cues';
@@ -337,6 +338,19 @@ export class AppModel {
 
   operatorView(): OperatorView {
     return buildOperatorView(this.presenter, this.items(), this.lookup, this.extras());
+  }
+
+  /** What the phone remote shows: the slides, plus the shared screen, the props and the music. */
+  remoteView(): RemoteView {
+    return {
+      ...this.operatorView(),
+      remote: {
+        share: this.share ? { name: this.share.name, showing: this.presenter.mode === 'share' } : null,
+        props: this.settings.props.map((p) => ({ id: p.id, name: p.name })),
+        activePropId: this.activePropId,
+        audio: this.audio ? { name: this.audio.name, playing: this.audio.playing } : null
+      }
+    };
   }
 
   projectorView(): SlideView {

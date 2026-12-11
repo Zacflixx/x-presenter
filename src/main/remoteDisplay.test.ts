@@ -2,10 +2,11 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { OperatorView, SlideView } from '../core/types';
+import type { RemoteView } from '../core/remote';
+import type { SlideView } from '../core/types';
 import { RemoteServer } from './remoteServer';
 
-const view: OperatorView = {
+const view: RemoteView = {
   mode: 'live',
   screen: { kind: 'blank' },
   current: null,
@@ -13,7 +14,8 @@ const view: OperatorView = {
   upcoming: [],
   song: null,
   preService: [],
-  outline: []
+  outline: [],
+  remote: { share: null, props: [], activePropId: null, audio: null }
 };
 
 const TOKEN = 'secret-token-123';

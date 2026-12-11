@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { PresenterCommand } from '../core/presenter';
-import type { OperatorView } from '../core/types';
+import type { RemoteCommand, RemoteView } from '../core/remote';
 import { RemoteServer } from './remoteServer';
 
-const view: OperatorView = {
+const view: RemoteView = {
   mode: 'live',
   screen: { kind: 'blank' },
   current: null,
@@ -11,14 +10,15 @@ const view: OperatorView = {
   upcoming: [],
   song: null,
   preService: [],
-  outline: []
+  outline: [],
+  remote: { share: null, props: [], activePropId: null, audio: null }
 };
 
 let server: RemoteServer | null = null;
 // A fresh port per test, so fetch never reuses a connection that the previous test closed.
 let nextPort = 18100;
 
-async function start(received: PresenterCommand[]): Promise<string> {
+async function start(received: RemoteCommand[]): Promise<string> {
   nextPort += 20;
   server = new RemoteServer({
     token: 'secret-token-123',
@@ -48,18 +48,19 @@ describe('RemoteServer', () => {
   });
 
   it('accepts valid commands and rejects bad ones', async () => {
-    const received: PresenterCommand[] = [];
+    const received: RemoteCommand[] = [];
     const base = await start(received);
     const post = (body: string): Promise<Response> =>
       fetch(`${base}/api/command?k=secret-token-123`, { method: 'POST', body });
     expect((await post('{"type":"next"}')).status).toBe(200);
     expect((await post('{"type":"jump","itemIndex":0,"sectionIndex":1}')).status).toBe(200);
+    expect((await post('{"type":"prop/show","id":"p1"}')).status).toBe(200);
     expect((await post('{"type":"explode"}')).status).toBe(400);
     expect((await post('not json')).status).toBe(400);
-    expect(received).toEqual([{ type: 'next' }, { type: 'jump', itemIndex: 0, sectionIndex: 1 }]);
+    expect(received).toEqual([{ type: 'next' }, { type: 'jump', itemIndex: 0, sectionIndex: 1 }, { type: 'prop/show', id: 'p1' }]);
     const noToken = await fetch(`${base}/api/command`, { method: 'POST', body: '{"type":"next"}' });
     expect(noToken.status).toBe(403);
-    expect(received).toHaveLength(2);
+    expect(received).toHaveLength(3);
   });
 
   it('streams updates to connected phones', async () => {
@@ -77,7 +78,7 @@ describe('RemoteServer', () => {
   });
 
   it('moves to the next port if the first is taken', async () => {
-    const received: PresenterCommand[] = [];
+    const received: RemoteCommand[] = [];
     const base = await start(received);
     const taken = Number(base.split(':')[2]);
     const other = new RemoteServer({ token: 't', preferredPort: taken, getView: () => view, onCommand: () => undefined });

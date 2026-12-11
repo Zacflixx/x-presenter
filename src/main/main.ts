@@ -19,8 +19,7 @@ import { CHANNELS } from '../core/ipc';
 import type { AppAction, MenuCommand, OutputName } from '../core/ipc';
 import { convertSongFile } from '../core/importers';
 import { AUDIO_EXTENSIONS, isMediaName, VIDEO_EXTENSIONS } from '../core/media';
-import type { PresenterCommand } from '../core/presenter';
-import { buildRemoteUrl, pickLanAddress } from '../core/remote';
+import { buildRemoteUrl, pickLanAddress, type RemoteCommand } from '../core/remote';
 import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, ImportedSlide, MediaRef, RemoteInfo } from '../core/types';
 import { AudioHost } from './audioHost';
@@ -554,8 +553,8 @@ async function startRemote(): Promise<void> {
   const server = new RemoteServer({
     token: settings.remoteToken,
     preferredPort: settings.remotePort,
-    getView: () => model.operatorView(),
-    onCommand: (command: PresenterCommand) => handleAction(command),
+    getView: () => model.remoteView(),
+    onCommand: (command: RemoteCommand) => handleAction(command),
     display: {
       rendererDir: join(__dirname, '..', '..', 'renderer'),
       mediaDir: () => mediaDir,

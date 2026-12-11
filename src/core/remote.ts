@@ -1,4 +1,30 @@
 import type { PresenterCommand } from './presenter';
+import type { OperatorView } from './types';
+
+/** What the phone may ask for: moving through the slides, plus Clear All, the shared screen, props and music. */
+export type RemoteCommand =
+  | PresenterCommand
+  | { readonly type: 'clearAll' }
+  | { readonly type: 'share/toggle' }
+  | { readonly type: 'prop/show'; readonly id: string | null }
+  | { readonly type: 'audio/toggle' }
+  | { readonly type: 'audio/stop' };
+
+/** The extra things the phone shows besides the slides. */
+export interface RemoteExtras {
+  /** The screen or window being shared, and whether it is the thing on screen. Null when nothing is shared. */
+  readonly share: { readonly name: string; readonly showing: boolean } | null;
+  readonly props: readonly { readonly id: string; readonly name: string }[];
+  readonly activePropId: string | null;
+  /** The music track loaded on the projector PC. Null when none is loaded. */
+  readonly audio: { readonly name: string; readonly playing: boolean } | null;
+}
+
+export type RemoteView = OperatorView & { readonly remote: RemoteExtras };
+
+function isId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 100;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -9,7 +35,7 @@ function isIndex(value: unknown): value is number {
 }
 
 /** Validates a message from the phone. Anything unexpected returns null. */
-export function parseRemoteCommand(raw: unknown): PresenterCommand | null {
+export function parseRemoteCommand(raw: unknown): RemoteCommand | null {
   if (!isRecord(raw)) return null;
   switch (raw.type) {
     case 'next':
@@ -18,7 +44,14 @@ export function parseRemoteCommand(raw: unknown): PresenterCommand | null {
     case 'logo':
     case 'clear':
     case 'live':
+    case 'clearAll':
+    case 'share/toggle':
+    case 'audio/toggle':
+    case 'audio/stop':
       return { type: raw.type };
+    case 'prop/show':
+      if (raw.id === null) return { type: 'prop/show', id: null };
+      return isId(raw.id) ? { type: 'prop/show', id: raw.id } : null;
     case 'jump':
       if (isIndex(raw.itemIndex) && isIndex(raw.sectionIndex)) {
         if (raw.slideIndex === undefined) {

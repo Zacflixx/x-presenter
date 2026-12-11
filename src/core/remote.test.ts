@@ -23,6 +23,20 @@ describe('parseRemoteCommand', () => {
     });
     expect(parseRemoteCommand({ type: 'jump', itemIndex: 0, sectionIndex: 1, slideIndex: -3 })).toBeNull();
   });
+  it('accepts Clear All, the shared screen, props and music', () => {
+    for (const type of ['clearAll', 'share/toggle', 'audio/toggle', 'audio/stop']) {
+      expect(parseRemoteCommand({ type })).toEqual({ type });
+    }
+    expect(parseRemoteCommand({ type: 'prop/show', id: 'abc' })).toEqual({ type: 'prop/show', id: 'abc' });
+    expect(parseRemoteCommand({ type: 'prop/show', id: null })).toEqual({ type: 'prop/show', id: null });
+    expect(parseRemoteCommand({ type: 'prop/show', id: '' })).toBeNull();
+    expect(parseRemoteCommand({ type: 'prop/show', id: 'x'.repeat(101) })).toBeNull();
+    expect(parseRemoteCommand({ type: 'prop/show' })).toBeNull();
+    // Things the phone must never do.
+    expect(parseRemoteCommand({ type: 'share/start', sourceId: 'screen:1', name: 'x', audio: true })).toBeNull();
+    expect(parseRemoteCommand({ type: 'audio/play', file: 'a.mp3' })).toBeNull();
+    expect(parseRemoteCommand({ type: 'song/delete', id: 'a' })).toBeNull();
+  });
   it('rejects anything else', () => {
     expect(parseRemoteCommand(null)).toBeNull();
     expect(parseRemoteCommand('next')).toBeNull();

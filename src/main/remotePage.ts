@@ -28,6 +28,9 @@ export const REMOTE_PAGE = `<!doctype html>
   .sections { display: flex; flex-wrap: wrap; gap: 8px; }
   .sections button { min-height: 44px; padding: 8px 12px; font-size: 16px; }
   .sections button.active { background: #ffd600; color: #000; border-color: #ffd600; }
+  .sections button.on { background: #b71c1c; border-color: #ff8a80; }
+  .hint { font-size: 15px; color: #bbb; margin: 4px 0 8px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -41,8 +44,16 @@ export const REMOTE_PAGE = `<!doctype html>
   <div class="controls three">
     <button id="blank">Blank</button>
     <button id="logo">Logo</button>
-    <button id="clear">Clear</button>
+    <button id="share" hidden>Share</button>
   </div>
+  <div class="controls">
+    <button id="clear">Clear slide</button>
+    <button id="clearAll">Clear all</button>
+  </div>
+  <div class="card" id="musicCard" hidden><h2>Music</h2><div class="hint" id="track"></div>
+    <div class="controls"><button id="play">Play</button><button id="stopMusic">Fade out</button></div>
+  </div>
+  <div class="card" id="propsCard" hidden><h2>Props (tap to show, tap again to hide)</h2><div class="sections" id="props"></div></div>
   <div class="card"><h2>Next</h2><div id="next"></div></div>
   <div class="card"><h2>Setlist (tap a section to jump)</h2><div id="outline"></div></div>
 </main>
@@ -66,13 +77,35 @@ export const REMOTE_PAGE = `<!doctype html>
     return lyrics ? lyrics.sectionLabel + ' - ' + lyrics.songTitle + '\\n\\n' + lyrics.lines.join('\\n') : '';
   }
   function render(v) {
-    var shown = v.mode === 'blank' ? '[Screen is blank]' : v.mode === 'logo' ? '[Showing logo]' : v.mode === 'clear' ? '[Text cleared]' : '';
+    var shown = v.mode === 'blank' ? '[Screen is blank]' : v.mode === 'logo' ? '[Showing logo]' : v.mode === 'clear' ? '[Text cleared]' : v.mode === 'share' ? '[Showing the shared screen]' : '';
     $('now').textContent = (shown ? shown + '\\n\\n' : '') + text(v.current);
     $('next').textContent = v.next ? text(v.next) : '(end of service)';
     $('pos').textContent = v.current ? 'Slide ' + v.current.slideNumber + ' of ' + v.current.slideCount : '';
     $('blank').className = v.mode === 'blank' ? 'on' : '';
     $('logo').className = v.mode === 'logo' ? 'on' : '';
     $('clear').className = v.mode === 'clear' ? 'on' : '';
+    var x = v.remote || { share: null, props: [], activePropId: null, audio: null };
+    $('share').hidden = !x.share;
+    $('share').className = x.share && x.share.showing ? 'on' : '';
+    $('share').textContent = x.share && x.share.showing ? 'Hide share' : 'Show share';
+    $('share').title = x.share ? x.share.name : '';
+    $('musicCard').hidden = !x.audio;
+    if (x.audio) {
+      $('track').textContent = x.audio.name + (x.audio.playing ? ' (playing)' : ' (paused)');
+      $('play').textContent = x.audio.playing ? 'Pause' : 'Play';
+    }
+    $('propsCard').hidden = x.props.length === 0;
+    var pr = $('props');
+    pr.textContent = '';
+    x.props.forEach(function (p) {
+      var b = document.createElement('button');
+      var on = p.id === x.activePropId;
+      b.textContent = p.name;
+      b.className = on ? 'on' : '';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.onclick = function () { send({ type: 'prop/show', id: on ? null : p.id }); };
+      pr.appendChild(b);
+    });
     var out = $('outline');
     out.textContent = '';
     v.outline.forEach(function (item) {
@@ -98,6 +131,10 @@ export const REMOTE_PAGE = `<!doctype html>
   $('blank').onclick = function () { send({ type: 'blank' }); };
   $('logo').onclick = function () { send({ type: 'logo' }); };
   $('clear').onclick = function () { send({ type: 'clear' }); };
+  $('clearAll').onclick = function () { send({ type: 'clearAll' }); };
+  $('share').onclick = function () { send({ type: 'share/toggle' }); };
+  $('play').onclick = function () { send({ type: 'audio/toggle' }); };
+  $('stopMusic').onclick = function () { send({ type: 'audio/stop' }); };
 
   var es = new EventSource('/api/events' + q);
   es.onopen = function () { setConn(true); };
