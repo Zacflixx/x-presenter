@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import type { AppAction } from '../../core/ipc';
+import { partKeyOf } from '../../core/partKeys';
 import type { OperatorView, SectionKind, SongOverview, StageStyle } from '../../core/types';
 import { useContextMenu } from '../shared/ContextMenu';
 import { usePersistedNumber } from '../shared/layout';
@@ -300,11 +301,12 @@ export function SlideGrid({ view, dispatch, onEdit, onEditItem, onReflow }: Slid
               className={section.active ? 'jchip on' : 'jchip'}
               data-kind={section.kind}
               aria-pressed={section.active}
-              aria-label={`Jump to ${section.label}${i < 9 ? `, key ${i + 1}` : ''}`}
+              aria-label={`Jump to ${section.label}${i < 9 ? `, key ${i + 1}` : ''}, letter ${partKeyOf(section.kind)}`}
               onClick={() => jump(section.index)}
             >
               {section.short}
               {i < 9 ? <kbd>{i + 1}</kbd> : null}
+              <kbd className="part-key" title={`Press ${partKeyOf(section.kind)} to go to the next ${section.kind}`}>{partKeyOf(section.kind)}</kbd>
             </button>
           ))}
         </div>

@@ -21,6 +21,7 @@ import { SongEditor } from './SongEditor';
 import { StatusBar } from './StatusBar';
 import { Splitter, usePersistedNumber } from '../shared/layout';
 import { Toolbar } from './Toolbar';
+import { isPartKey, nextPartWithKey } from '../../core/partKeys';
 
 interface EditorState {
   readonly id: string | null;
@@ -279,6 +280,18 @@ export function App(): React.JSX.Element {
           return;
         default:
           break;
+      }
+
+      // A part letter (V, H, P, R, T, I, O, N) jumps to the next part of that kind in the song on screen.
+      if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && isPartKey(e.key.toUpperCase()) && snap?.operator.song) {
+        const song = snap.operator.song;
+        const current = song.sections.find((s) => s.active)?.index ?? -1;
+        const sectionIndex = nextPartWithKey(song.sections, current, e.key.toUpperCase());
+        if (sectionIndex !== null) {
+          e.preventDefault();
+          dispatch({ type: 'jump', itemIndex: song.itemIndex, sectionIndex });
+        }
+        return;
       }
 
       if (/^[1-9]$/.test(e.key) && snap?.operator.song) {
