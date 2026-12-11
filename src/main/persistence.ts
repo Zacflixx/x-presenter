@@ -166,6 +166,8 @@ function parseItem(raw: unknown, songIds: ReadonlySet<string>): SetlistItem | nu
         : null;
     case 'welcome':
       return { ...common, kind: 'welcome' };
+    case 'header':
+      return typeof raw.title === 'string' ? { ...common, kind: 'header', title: raw.title.slice(0, 120) } : null;
     case 'closing':
       return typeof raw.text === 'string' ? { ...common, kind: 'closing', text: raw.text.slice(0, 2000) } : null;
     case 'slides': {

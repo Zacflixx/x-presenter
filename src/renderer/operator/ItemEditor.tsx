@@ -17,7 +17,7 @@ interface ItemEditorProps {
   readonly onEditSong: (songId: string) => void;
 }
 
-const TITLES = { notice: 'Notice', reading: 'Reading', welcome: 'Welcome slide', closing: 'Closing', countdown: 'Countdown', slides: 'Imported slides' } as const;
+const TITLES = { notice: 'Notice', reading: 'Reading', welcome: 'Welcome slide', closing: 'Closing', countdown: 'Countdown', slides: 'Imported slides', header: 'Header' } as const;
 
 function startDraft(target: ItemEditorTarget): ItemDraft | null {
   if (target.mode === 'add') return target.draft;
@@ -35,6 +35,8 @@ function startDraft(target: ItemEditorTarget): ItemDraft | null {
       return { kind: 'countdown', title: item.title, minutes: item.minutes };
     case 'slides':
       return { kind: 'slides', title: item.title, slides: item.slides };
+    case 'header':
+      return { kind: 'header', title: item.title };
     case 'song':
       return null;
   }
@@ -53,6 +55,7 @@ export function ItemEditor({ target, defaultBackground, dispatch, onClose, onEdi
     draft.kind === 'welcome' ||
     draft.kind === 'slides' ||
     draft.kind === 'countdown' ||
+    (draft.kind === 'header' && draft.title.trim() !== '') ||
     draft.kind === 'closing';
 
   const save = (): void => {
@@ -112,6 +115,13 @@ export function ItemEditor({ target, defaultBackground, dispatch, onClose, onEdi
           </label>
           <p className="muted2">Start it from Timers & messages on the right. The time counts down on the screen.</p>
         </>
+      ) : null}
+
+      {draft?.kind === 'header' ? (
+        <label className="field">
+          <span>Heading in the playlist</span>
+          <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={120} placeholder="For example Sermon" autoFocus />
+        </label>
       ) : null}
 
       {draft?.kind === 'welcome' ? (

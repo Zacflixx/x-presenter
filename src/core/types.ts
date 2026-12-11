@@ -153,7 +153,7 @@ export interface Welcome {
 
 // ---- Songs and other service items ----
 
-export type ItemKind = 'song' | 'notice' | 'reading' | 'welcome' | 'closing' | 'countdown' | 'slides';
+export type ItemKind = 'song' | 'notice' | 'reading' | 'welcome' | 'closing' | 'countdown' | 'slides' | 'header';
 
 /** One slide of an imported presentation (PowerPoint, or pictures from Canva and others). */
 export interface ImportedSlide {
@@ -261,6 +261,8 @@ export type SetlistItem = SetlistItemBase &
     | { readonly kind: 'welcome' }
     | { readonly kind: 'closing'; readonly text: string }
     | { readonly kind: 'slides'; readonly title: string; readonly slides: readonly ImportedSlide[] }
+    /** A divider in the playlist, such as "Sermon" or "Offertory". It has no slides, so the presenter steps over it. */
+    | { readonly kind: 'header'; readonly title: string }
   );
 
 /** The content part of a non-song item, as typed in the editor. */
@@ -270,7 +272,8 @@ export type ItemDraft =
   | { readonly kind: 'welcome' }
   | { readonly kind: 'closing'; readonly text: string }
   | { readonly kind: 'countdown'; readonly title: string; readonly minutes: number }
-  | { readonly kind: 'slides'; readonly title: string; readonly slides: readonly ImportedSlide[] };
+  | { readonly kind: 'slides'; readonly title: string; readonly slides: readonly ImportedSlide[] }
+  | { readonly kind: 'header'; readonly title: string };
 
 /** Finds the slides for a setlist item, or undefined if its song was deleted. */
 export type SongLookup = (item: SetlistItem) => Song | undefined;

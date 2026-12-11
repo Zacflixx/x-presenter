@@ -81,6 +81,8 @@ For a song with chords, the song editor shows its key with **Down** and **Up** b
 ## 7. Running a service
 
 - **Space** or the arrow keys move on and back. **B** blank, **L** logo, **C** clear. **F12** lists every shortcut.
+- **Playlist headers:** in the Announcements folder, **Header...** adds a divider such as Sermon or Offertory. It has no slides, so Next goes straight past it.
+- **Part letters:** on a song, press V (verse), H (chorus), P (pre-chorus), R (bridge), T (tag), I (intro) or O (outro) to go to the next part of that kind. The letter shows on each part chip. B, C, L and S stay with Blank, Clear, Logo and Share.
 - **Free up space:** the Media tab has **Free up space...**. It finds pictures, loops and music that no song, slide, background, prop or track uses any more (files from the last day are always kept) and, when you say yes, moves them to the Recycle Bin.
 - **Phone remote:** click the phone chip and scan the QR code on the same Wi-Fi. If Windows asks about the firewall, allow **private networks**. Besides Next and Previous, the phone has Blank, Logo, Clear slide, Clear all, Show or hide the shared screen, Play, Pause and Fade out for the music, and a button for each prop. Starting a new share or a new track is done on this PC.
 - **Web display (another screen by link):** the Phone remote chip also shows a **Projector picture** link and a **Stage screen** link. Open one in any browser on the same Wi-Fi (a smart TV, tablet or laptop) and click once for full-screen. It copies the projector, so Blank, Logo and Clear apply. Shared screens and music stay on this PC. If the connection drops it goes black and says "Reconnecting". Keep the cable for the main projector.

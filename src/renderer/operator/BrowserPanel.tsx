@@ -28,7 +28,8 @@ const KIND_ICON: Record<ItemKind, IconName> = {
   welcome: 'home',
   closing: 'heart',
   countdown: 'clock',
-  slides: 'image'
+  slides: 'image',
+  header: 'folder'
 };
 
 function prettyDate(iso: string): string {
@@ -189,7 +190,8 @@ export function BrowserPanel({
                 ['Notice...', { kind: 'notice', title: '', body: '' }, 'bell'],
                 ['Reading...', { kind: 'reading', reference: '', text: '' }, 'book'],
                 ['Welcome slide', { kind: 'welcome' }, 'home'],
-                ['Closing blessing...', { kind: 'closing', text: '' }, 'heart']
+                ['Closing blessing...', { kind: 'closing', text: '' }, 'heart'],
+                ['Header...', { kind: 'header', title: '' }, 'folder']
               ] as ReadonlyArray<readonly [string, ItemDraft, IconName]>
             ).map(([label, draft, icon]) => (
               <li key={label} className="trow leaf">

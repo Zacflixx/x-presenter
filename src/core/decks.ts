@@ -72,6 +72,8 @@ export function draftOf(item: SetlistItem): ItemDraft | null {
       return { kind: 'countdown', title: item.title, minutes: item.minutes };
     case 'slides':
       return { kind: 'slides', title: item.title, slides: item.slides };
+    case 'header':
+      return { kind: 'header', title: item.title };
     case 'song':
       return null;
   }
@@ -92,6 +94,8 @@ export function itemTitle(item: SetlistItem): string {
       return 'Countdown';
     case 'slides':
       return item.title.trim() || 'Slides';
+    case 'header':
+      return item.title.trim() || 'Header';
     case 'song':
       return 'Song';
   }
@@ -228,6 +232,9 @@ export function deckOf(
         ...bg
       };
     }
+    case 'header':
+      // A divider in the playlist: no slides, so the presenter steps over it.
+      return { ...base, title: itemTitle(item), itemKind: 'header', sections: [], ...bg };
     case 'countdown':
       return {
         ...base,
@@ -277,5 +284,7 @@ export function itemFromDraft(id: string, draft: ItemDraft): SetlistItem {
       return { id, kind: 'countdown', title: draft.title.trim().slice(0, 120), minutes: clampMinutes(draft.minutes) };
     case 'slides':
       return { id, kind: 'slides', title: draft.title.trim().slice(0, 120), slides: cleanImportedSlides(draft.slides) };
+    case 'header':
+      return { id, kind: 'header', title: draft.title.trim().slice(0, 120) };
   }
 }
