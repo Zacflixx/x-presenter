@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { AppModel } from './model';
+import type { Persistence, StoredData } from './persistence';
+
+class MemoryPersistence implements Persistence {
+  data: StoredData | null = null;
+  load(): StoredData | null {
+    return this.data;
+  }
+  save(data: StoredData): void {
+    this.data = data;
+  }
+}
+
+function makeModel(): AppModel {
+  let n = 0;
+  return new AppModel(new MemoryPersistence(), { newId: () => `id${++n}`, newToken: () => 'token-token-token', now: () => new Date(2026, 11, 6, 10, 0, 0) }, () => undefined);
+}
+
+/** Puts a prop, a quick message and music on, with the first slide live. */
+function busyModel(): AppModel {
+  const model = makeModel();
+  const song = model.snapshot().songs[0];
+  if (!song) throw new Error('no sample song');
+  model.dispatch({ type: 'setlist/add', songId: song.id });
+  model.dispatch({ type: 'jump', itemIndex: 0, sectionIndex: 0 });
+  model.dispatch({ type: 'live' });
+  model.dispatch({ type: 'prop/save', prop: { id: '', kind: 'text', name: 'Speaker', title: 'Pat Example', subtitle: 'Guest', image: null, position: 'bottom-left', size: 30 } });
+  const prop = model.getSettings().props[0];
+  model.dispatch({ type: 'prop/show', id: prop?.id ?? null });
+  model.dispatch({ type: 'settings/messages', messages: [{ id: '', text: 'Please move your car' }] });
+  model.dispatch({ type: 'message/show', id: model.getSettings().messages[0]?.id ?? null });
+  model.addMedia({ kind: 'audio', file: 'track.mp3', name: 'Track', durationMs: 60000, maxLuminance: 0 });
+  model.dispatch({ type: 'audio/play', file: 'track.mp3' });
+  return model;
+}
+
+describe('AppModel: Clear All and Clear Slide', () => {
+  it('Clear All takes off the text, the prop, the message and the music, and pressing it again keeps it clear', () => {
+    const model = busyModel();
+    const before = model.snapshot();
+    expect(before.activePropId).not.toBeNull();
+    expect(before.activeMessageId).not.toBeNull();
+    expect(before.audio?.playing).toBe(true);
+
+    model.dispatch({ type: 'clearAll' });
+    const after = model.snapshot();
+    expect(after.operator.mode).toBe('clear');
+    expect(after.activePropId).toBeNull();
+    expect(after.activeMessageId).toBeNull();
+    expect(after.audio?.playing).toBe(false);
+
+    model.dispatch({ type: 'clearAll' });
+    expect(model.snapshot().operator.mode).toBe('clear');
+  });
+
+  it('Clear Slide only hides the text, and brings it back when pressed again', () => {
+    const model = busyModel();
+    model.dispatch({ type: 'clear' });
+    const after = model.snapshot();
+    expect(after.operator.mode).toBe('clear');
+    expect(after.activePropId).not.toBeNull();
+    expect(after.activeMessageId).not.toBeNull();
+    expect(after.audio?.playing).toBe(true);
+    model.dispatch({ type: 'clear' });
+    expect(model.snapshot().operator.mode).toBe('live');
+  });
+});

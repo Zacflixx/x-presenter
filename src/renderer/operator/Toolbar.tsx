@@ -27,11 +27,11 @@ export function Toolbar({ snapshot, dispatch, onEdit, onReflow, onChooseShare }:
   const { operator, displays, projector, stage, remote, canUndo, canRedo } = snapshot;
   const mode = operator.mode;
 
-  // Clear All and Clear Slide both hide the text and keep the background. Media layers do not exist yet.
-  // Props hides the prop on screen, and Audio fades out the music.
+  // Clear All takes everything off (text, prop, quick message, music) and keeps the background.
+  // Clear Slide only hides the text. Media layers do not exist yet. Props hides the prop, Audio fades out the music.
   const clears: readonly Key[] = [
-    { label: 'All', key: 'F1', action: { type: 'clear' }, on: mode === 'clear', hint: 'Hide the text and keep the background (press again to bring it back)' },
-    { label: 'Slide', key: 'F2', action: { type: 'clear' }, on: mode === 'clear', hint: 'Hide the text and keep the background (press again to bring it back)' },
+    { label: 'All', key: 'F1', action: { type: 'clearAll' }, on: false, hint: 'Take everything off: the text, the prop, the quick message and the music. The background stays.' },
+    { label: 'Slide', key: 'F2', action: { type: 'clear' }, on: mode === 'clear', hint: 'Hide the text only and keep the background (press again to bring it back)' },
     { label: 'Media', key: 'F3', action: null, on: false, hint: 'Media layers are not available yet' },
     {
       label: 'Props',

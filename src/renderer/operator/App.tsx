@@ -252,9 +252,12 @@ export function App(): React.JSX.Element {
           if (snap?.share) dispatch({ type: 'share/toggle' });
           else setBinTab('share');
           return;
+        case 'F1':
+          e.preventDefault();
+          dispatch({ type: 'clearAll' });
+          return;
         case 'c':
         case 'C':
-        case 'F1':
         case 'F2':
           e.preventDefault();
           dispatch({ type: 'clear' });

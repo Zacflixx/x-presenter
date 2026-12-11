@@ -172,6 +172,8 @@ export type AppAction =
   | { readonly type: 'timer/clock'; readonly op: 'start' | 'pause' | 'reset' | 'planned'; readonly minutes?: number }
   | { readonly type: 'timer/countdown'; readonly itemId: string; readonly op: 'start' | 'pause' | 'reset' }
   | { readonly type: 'message/show'; readonly id: string | null }
+  /** Clear All: hide the text, the prop and the quick message, and fade out the music. The background stays. */
+  | { readonly type: 'clearAll' }
   /** Share a screen or window onto the projector (and show it). */
   | { readonly type: 'share/start'; readonly sourceId: string; readonly name: string; readonly audio: boolean }
   | { readonly type: 'share/toggle' }

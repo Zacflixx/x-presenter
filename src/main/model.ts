@@ -587,6 +587,14 @@ export class AppModel {
         this.stopShare();
         problem = action.reason.trim().slice(0, 200) || 'The shared screen ended.';
         break;
+      case 'clearAll':
+        // Unlike Clear Slide this never toggles back: it is the "get everything off the screen" button.
+        this.presenter = { ...this.presenter, mode: 'clear' };
+        this.activePropId = null;
+        this.activeMessageId = null;
+        if (this.audio) this.audio = { ...this.audio, playing: false, nonce: this.audio.nonce + 1 };
+        this.saveSoon();
+        break;
       case 'message/show':
         this.activeMessageId = action.id !== null && this.settings.messages.some((m) => m.id === action.id) ? action.id : null;
         break;

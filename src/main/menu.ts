@@ -106,8 +106,9 @@ export function buildMenu(ctx: MenuContext): Menu {
         shown('Blank screen', 'B', () => ctx.act({ type: 'blank' })),
         shown('Logo / welcome slide', 'L', () => ctx.act({ type: 'logo' })),
         shown('Show or hide the shared screen', 'S', () => ctx.act({ type: 'share/toggle' })),
-        shown('Clear text', 'C', () => ctx.act({ type: 'clear' })),
-        shown('Show the selected slide', 'F1', () => ctx.act({ type: 'live' })),
+        shown('Clear slide (hide the text)', 'C', () => ctx.act({ type: 'clear' })),
+        shown('Clear all (text, prop, message and music)', 'F1', () => ctx.act({ type: 'clearAll' })),
+        { label: 'Show the selected slide', click: () => ctx.act({ type: 'live' }) },
         { type: 'separator' },
         { label: 'Hide quick message', click: () => ctx.act({ type: 'message/show', id: null }) }
       ]

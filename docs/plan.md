@@ -19,7 +19,7 @@ Commands: `npm run dev` (build then run), `npm run check` (lint, typecheck, test
 - The projector and stage display windows only ever receive "what to show". They hold no state, so they cannot drift from the operator.
 - State lives in the main process. The operator window, projector, stage display and phone are all views of it.
 - Everything in a service is a "deck" of slides: a song, or a notice, reading, welcome, closing or countdown item built from its own settings. Navigation, jump chips, cue notes and backgrounds work the same on all of them.
-- Screen modes: Live (lyrics), Blank (black), Logo (welcome slide), Clear (background only, no text). Keys: B, L, C (also F1, F2 and Esc for Clear).
+- Screen modes: Live (lyrics), Blank (black), Logo (welcome slide), Clear (background only, no text). Keys: B, L, C (also F2 and Esc for Clear Slide). F1 is Clear All (text, prop, quick message and music).
 - Operator layout is the r2 design: native menu bar, 42 px toolbar, Browser tree on the left, slide thumbnails in the centre, Output / Stage display / Timers & messages / Layers on the right, media bin and status bar along the bottom. Desktop pointer sizes (24 to 28 px); the phone remote keeps big touch targets. Tokens live in `src/renderer/styles.css`.
 - After launch the screen starts on the welcome slide. The place in each service is remembered.
 - Backgrounds: item, then song, then the default. Text is white unless the background is light enough for dark text. If neither passes WCAG AA (4.5:1), a black overlay is added automatically; for pictures its strength comes from the brightest area of the picture, measured when it is imported (capped at 85%).
@@ -118,7 +118,6 @@ Built
 
 Stubbed (shown in the design, switched off or explained in the app)
 - The Media clear button and layer (F3)
-- "Clear All" and "Clear Slide" currently do the same thing: hide the text and keep the background
 
 Planned
 - Code signing when it is worth paying for
