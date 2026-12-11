@@ -18,7 +18,8 @@ export default defineConfig({
         projector: resolve(__dirname, 'src/renderer/projector.html'),
         stage: resolve(__dirname, 'src/renderer/stage.html'),
         audio: resolve(__dirname, 'src/renderer/audio.html'),
-        follow: resolve(__dirname, 'src/renderer/follow.html')
+        follow: resolve(__dirname, 'src/renderer/follow.html'),
+        pdf: resolve(__dirname, 'src/renderer/pdf.html')
       }
     }
   },

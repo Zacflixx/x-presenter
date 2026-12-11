@@ -28,6 +28,7 @@ import { FollowHost } from './followHost';
 import { biblePath, findPassage } from './bible';
 import { installShareHandler, listShareSources, webContentsOfFrame } from './share';
 import { importAudio, importImage, importImageBuffer, importVideo, MEDIA_EXTENSIONS } from './media';
+import { MAX_PDF_BYTES, renderPdfPages } from './pdfHost';
 import { readPptx } from './pptx';
 import { slidesFromPptx } from './pptxImport';
 import { buildMenu } from './menu';
@@ -37,6 +38,8 @@ import { FilePersistence } from './persistence';
 import { RemoteServer } from './remoteServer';
 
 const PRELOAD = join(__dirname, 'preload.js');
+/** The tiny bridge for the hidden PDF reader window. */
+const PDF_PRELOAD = join(__dirname, 'pdfPreload.js');
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const MEDIA_SCHEME = 'xp-media';
 const MODEL_PATH = join(__dirname, '..', '..', '..', 'resources', 'vosk', 'model.tar.gz');
@@ -292,12 +295,30 @@ const MAX_PICTURE_SLIDES = 100;
  */
 async function importSlides(): Promise<void> {
   const paths = await chooseFiles(
-    pickerOptions('Import slides', ['openFile', 'multiSelections'], [{ name: 'PowerPoint (.pptx) or pictures', extensions: ['pptx', ...MEDIA_EXTENSIONS] }])
+    pickerOptions('Import slides', ['openFile', 'multiSelections'], [{ name: 'PowerPoint (.pptx), PDF or pictures', extensions: ['pptx', 'pdf', ...MEDIA_EXTENSIONS] }])
   );
   if (paths.length === 0) return;
   const pptx = paths.find((p) => extname(p).toLowerCase() === '.pptx');
+  const pdf = pptx ? undefined : paths.find((p) => extname(p).toLowerCase() === '.pdf');
   try {
-    if (pptx) {
+    if (pdf) {
+      if ((await stat(pdf)).size > MAX_PDF_BYTES) throw new Error('That PDF is too large (over 60 MB).');
+      const drawn = await renderPdfPages(await readFile(pdf), PDF_PRELOAD);
+      const slides: ImportedSlide[] = [];
+      for (const page of drawn.pages) {
+        const file = importImageBuffer(page, mediaDir);
+        if (file) slides.push({ lines: [], image: file, fill: true });
+      }
+      if (slides.length === 0) throw new Error('No pages could be read from that PDF.');
+      const title = basename(pdf, extname(pdf)).slice(0, 120) || 'PDF';
+      const problem = model.dispatch({ type: 'item/add', draft: { kind: 'slides', title, slides }, background: null });
+      if (problem) throw new Error(problem);
+      const notes = [
+        drawn.total > drawn.pages.length ? `only the first ${drawn.pages.length} of ${drawn.total} pages were added` : null,
+        paths.length > 1 ? 'only the PDF was used' : null
+      ].filter((n): n is string => n !== null);
+      notice = `Added "${title}": ${slides.length} ${slides.length === 1 ? 'page' : 'pages'} as full-screen slides.${notes.length > 0 ? ` ${notes.join('; ')}.` : ''}`;
+    } else if (pptx) {
       if ((await stat(pptx)).size > MAX_PPTX_BYTES) throw new Error('That file is too large (over 100 MB).');
       const read = readPptx(await readFile(pptx));
       if (!read.ok) throw new Error(read.message);

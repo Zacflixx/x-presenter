@@ -51,13 +51,14 @@ Dragging, duplicating or removing slides in a service gives that song its own or
 3. Drag items to reorder, or Alt + arrow keys.
 4. Everything is saved on the computer and works with no internet.
 
-### Slides from PowerPoint, Canva and others
-**File, Import slides (PowerPoint, pictures)** (or Browser, Announcements) adds a set of slides to the service:
+### Slides from PowerPoint, PDF, Canva and others
+**File, Import slides (PowerPoint, PDF, pictures)** (or Browser, Announcements) adds a set of slides to the service:
 - **A PowerPoint file (.pptx).** Google Slides (File, Download, PowerPoint), Keynote (File, Export To, PowerPoint) and Canva (Share, Download, PPTX) all make one. X-Presenter brings in the words and the pictures, slide by slide. A slide that is one big picture fills the screen. This is a text-and-pictures import, not a copy of the design: fonts, colours, shapes, animations and videos are not carried over.
+- **A PDF.** Each page becomes a full-screen slide, exactly as it looks (up to 100 pages). Canva, PowerPoint, Keynote and Google Slides can all save as PDF, so this is the best way to keep a design as it is. A password-protected PDF cannot be read.
 - **Pictures.** Choose several PNG or JPG files (Canva: Share, Download, PNG; Google Slides: Download as PNG or JPEG for each slide; or export PDF pages as pictures). Each becomes a full-screen slide, in file-name order.
 - Move through them with Space or the arrow keys like anything else. Double-click a slide to rename the item. To change the slides, change them in PowerPoint or Canva and import again.
 - **Showing the real thing instead:** Share (Share tab in the media bin) shows any open window on the projector, including a PowerPoint slideshow, Canva present mode or Google Slides in a browser, with animations and video, as long as it is open on this computer.
-- **Not supported yet:** PDF files directly (export the pages as pictures), the older .ppt format (save as .pptx), and live links to Canva or Google Slides.
+- **Not supported yet:** the older .ppt format (save as .pptx), and live links to Canva or Google Slides.
 
 ## 6. Bring the setlist in from Xalt
 

@@ -199,8 +199,8 @@ export function BrowserPanel({
               </li>
             ))}
             <li className="trow leaf">
-              <button type="button" className="linkish" onClick={() => void window.xp.importSlides()} title="A PowerPoint (.pptx) file, or pictures exported from Canva, Google Slides or anything else">
-                <Icon name="image" size={14} /> Import slides (PowerPoint, pictures)...
+              <button type="button" className="linkish" onClick={() => void window.xp.importSlides()} title="A PowerPoint (.pptx) or PDF file, or pictures exported from Canva, Google Slides or anything else">
+                <Icon name="image" size={14} /> Import slides (PowerPoint, PDF, pictures)...
               </button>
             </li>
           </Folder>
