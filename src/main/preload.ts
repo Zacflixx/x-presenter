@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from '../core/ipc';
-import type { AppAction, AudioProgress, EditableSong, MenuCommand, OutputName, XPApi } from '../core/ipc';
+import type { AppAction, AudioProgress, EditableSong, MediaTidy, MenuCommand, OutputName, XPApi } from '../core/ipc';
 import type { PassageResult } from '../core/bible';
 import type { ReportRow } from '../core/licence';
 import type { FeedResult } from '../core/xalt';
@@ -25,6 +25,7 @@ const api: XPApi = {
   importSlides: () => ipcRenderer.invoke(CHANNELS.importSlides) as Promise<void>,
   pickImage: () => ipcRenderer.invoke(CHANNELS.pickImage) as Promise<MediaRef | null>,
   pickVideo: () => ipcRenderer.invoke(CHANNELS.pickVideo) as Promise<MediaRef | null>,
+  tidyMedia: (remove: boolean) => ipcRenderer.invoke(CHANNELS.tidyMedia, remove) as Promise<MediaTidy>,
   openOutput: (name: OutputName, displayId) => ipcRenderer.send(CHANNELS.openOutput, name, displayId),
   closeOutput: (name: OutputName) => ipcRenderer.send(CHANNELS.closeOutput, name),
   setOutputFullscreen: (name: OutputName, on: boolean) => ipcRenderer.send(CHANNELS.setOutputFullscreen, name, on),

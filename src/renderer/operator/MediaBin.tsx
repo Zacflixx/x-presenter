@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AppAction } from '../../core/ipc';
+import type { AppAction, MediaTidy } from '../../core/ipc';
 import { BUILT_IN_BACKGROUNDS, sameBackground, styleFor } from '../../core/style';
 import type { AppSnapshot, Background, Prop } from '../../core/types';
 import { mediaUrl } from '../shared/Stage';
@@ -20,6 +20,15 @@ interface MediaBinProps {
 
 export type { Tab as BinTab };
 
+function megabytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 10 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
+}
+
+function files(n: number): string {
+  return n === 1 ? '1 file' : `${n} files`;
+}
+
 const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
   { id: 'backgrounds', label: 'Backgrounds' },
   { id: 'media', label: 'Media' },
@@ -32,6 +41,9 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
 export function MediaBin({ snapshot, dispatch, tab, onTab, onEditProp }: MediaBinProps): React.JSX.Element {
   const { settings, operator } = snapshot;
   const [notice, setNotice] = useState<string | null>(null);
+  // The tidy-up: what was found, waiting for the operator to say yes.
+  const [tidy, setTidy] = useState<MediaTidy | null>(null);
+  const [tidyBusy, setTidyBusy] = useState(false);
   const itemId = operator.song?.itemId ?? null;
 
   const apply = (background: Background, alsoDefault: boolean): void => {
@@ -54,6 +66,34 @@ export function MediaBin({ snapshot, dispatch, tab, onTab, onEditProp }: MediaBi
     void window.xp.pickVideo().then((ref) => {
       if (ref) setNotice(`Imported the loop "${ref.name}". It plays on the projector; this window shows one frame.`);
     });
+  };
+
+  const findUnused = (): void => {
+    setTidyBusy(true);
+    void window.xp
+      .tidyMedia(false)
+      .then((found) => {
+        if (found.count === 0) {
+          setTidy(null);
+          setNotice('Nothing to tidy: every file is still used (files from the last day are always kept).');
+        } else {
+          setTidy(found);
+          setNotice(null);
+        }
+      })
+      .finally(() => setTidyBusy(false));
+  };
+
+  const removeUnused = (): void => {
+    setTidyBusy(true);
+    void window.xp
+      .tidyMedia(true)
+      .then((done) => {
+        setTidy(null);
+        const failed = done.failed > 0 ? ` ${files(done.failed)} could not be moved (they may be open in another program).` : '';
+        setNotice(`Moved ${files(done.count)} (${megabytes(done.bytes)}) to the Recycle Bin.${failed}`);
+      })
+      .finally(() => setTidyBusy(false));
   };
 
   const count = tab === 'backgrounds' ? BUILT_IN_BACKGROUNDS.length + settings.media.length : tab === 'media' ? settings.media.length : 0;
@@ -167,6 +207,29 @@ export function MediaBin({ snapshot, dispatch, tab, onTab, onEditProp }: MediaBi
               <span className="bin-name">Import picture...</span>
             </button>
           </li>
+          <li>
+            <button type="button" className="bin-item import" onClick={findUnused} disabled={tidyBusy} title="Find pictures, loops and music that nothing uses any more">
+              <span className="bin-thumb add">
+                <Icon name="folder" size={20} />
+              </span>
+              <span className="bin-name">Free up space...</span>
+            </button>
+          </li>
+          {tidy ? (
+            <li className="bin-hint" role="alert">
+              <p>
+                {files(tidy.count)} ({megabytes(tidy.bytes)}) are not used by any song, slide, background, prop or track. They go to the Recycle Bin, so you can get them back.
+              </p>
+              <div className="row">
+                <button type="button" className="primary sm" onClick={removeUnused} disabled={tidyBusy}>
+                  Move {files(tidy.count)} to the Recycle Bin
+                </button>
+                <button type="button" className="sm" onClick={() => setTidy(null)} disabled={tidyBusy}>
+                  Keep them
+                </button>
+              </div>
+            </li>
+          ) : null}
           <li className="bin-hint muted2">Click a picture to use it as the welcome slide picture. Video loops are not supported yet.</li>
         </ul>
       ) : null}

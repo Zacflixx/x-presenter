@@ -66,7 +66,8 @@ export const CHANNELS = {
   audioProgress: 'xp:audio-progress',
   audioProgressOut: 'xp:audio-progress-out',
   shareStatus: 'xp:share-status',
-  getShareStatus: 'xp:get-share-status'
+  getShareStatus: 'xp:get-share-status',
+  tidyMedia: 'xp:tidy-media'
 } as const;
 
 /** Commands the native menu sends to the operator window (things only the window can do, such as opening a dialog). */
@@ -197,6 +198,14 @@ export type AppAction =
   | { readonly type: 'history/undo' }
   | { readonly type: 'history/redo' };
 
+/** What the media tidy-up found (or moved to the Recycle Bin). */
+export interface MediaTidy {
+  readonly count: number;
+  readonly bytes: number;
+  /** Files that could not be moved (for example open in another program). */
+  readonly failed: number;
+}
+
 export interface EditableSong {
   readonly id: string;
   readonly title: string;
@@ -221,6 +230,8 @@ export interface XPApi {
   pickImage(): Promise<MediaRef | null>;
   /** Opens a video picker, copies the video into the app and checks it plays. Null if cancelled or unusable. */
   pickVideo(): Promise<MediaRef | null>;
+  /** Finds media files nothing uses. With `remove` true they are moved to the Recycle Bin. */
+  tidyMedia(remove: boolean): Promise<MediaTidy>;
   openOutput(name: OutputName, displayId: number): void;
   closeOutput(name: OutputName): void;
   /** Take an output window out of full-screen (to reach the desktop) or put it back. */

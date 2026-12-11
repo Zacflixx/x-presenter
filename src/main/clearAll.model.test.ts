@@ -81,3 +81,16 @@ describe('AppModel: Clear All and Clear Slide', () => {
     expect(model.snapshot().operator.mode).toBe('live');
   });
 });
+
+describe('AppModel: media references for the tidy-up', () => {
+  it('names files used by settings, services and the undo history', () => {
+    const model = busyModel();
+    model.dispatch({ type: 'item/add', draft: { kind: 'notice', title: 'Notices', body: 'Tea after the service' }, background: { kind: 'image', file: 'eeee-5555.jpg', maxLuminance: 0.5 } });
+    expect(model.mediaReferences()).toContain('track.mp3');
+    expect(model.mediaReferences()).toContain('eeee-5555.jpg');
+    // Removed from the service, but still in the undo history, so it must be kept.
+    model.dispatch({ type: 'setlist/clear' });
+    expect(model.mediaReferences()).toContain('eeee-5555.jpg');
+    expect(model.mediaReferences()).not.toContain('ffff-6666.jpg');
+  });
+});

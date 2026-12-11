@@ -842,6 +842,12 @@ export class AppModel {
     return problem;
   }
 
+  /** Everything that may name a media file (library, services, settings, what is playing, undo history) as one piece of text. */
+  mediaReferences(): string {
+    const history = [...this.undoStack, ...this.redoStack].map((h) => ({ records: [...h.records.values()], items: h.items }));
+    return JSON.stringify([this.toStored(), history, this.audio, this.share]);
+  }
+
   /** Writes everything now, and cancels any pending delayed write. */
   flush(): void {
     this.saveNow();

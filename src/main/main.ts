@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { hostname, networkInterfaces } from 'node:os';
 import { basename, extname, join } from 'node:path';
@@ -16,9 +16,10 @@ import { TokenStore } from './tokenStore';
 import type { FeedResult } from '../core/xalt';
 import type { Display } from 'electron';
 import { CHANNELS } from '../core/ipc';
-import type { AppAction, MenuCommand, OutputName } from '../core/ipc';
+import type { AppAction, MediaTidy, MenuCommand, OutputName } from '../core/ipc';
 import { convertSongFile } from '../core/importers';
-import { AUDIO_EXTENSIONS, isMediaName, VIDEO_EXTENSIONS } from '../core/media';
+import { AUDIO_EXTENSIONS, isMediaName, unusedMedia, VIDEO_EXTENSIONS } from '../core/media';
+import type { MediaFileInfo } from '../core/media';
 import { buildRemoteUrl, pickLanAddress, type RemoteCommand } from '../core/remote';
 import { todayIso } from '../core/services';
 import type { AppSnapshot, DisplayInfo, ImportedSlide, MediaRef, RemoteInfo } from '../core/types';
@@ -389,6 +390,45 @@ async function pickAudio(): Promise<MediaRef | null> {
   }
 }
 
+/** Finds the media files nothing uses, and (when asked) moves them to the Recycle Bin so a mistake can be undone. */
+async function tidyMedia(remove: boolean): Promise<MediaTidy> {
+  let files: MediaFileInfo[];
+  try {
+    const names = (await readdir(mediaDir)).filter(isMediaName);
+    const found = await Promise.all(
+      names.map(async (name) => {
+        try {
+          const s = await stat(join(mediaDir, name));
+          return s.isFile() ? { name, bytes: s.size, modifiedMs: s.mtimeMs } : null;
+        } catch {
+          return null;
+        }
+      })
+    );
+    files = found.filter((f): f is MediaFileInfo => f !== null);
+  } catch {
+    return { count: 0, bytes: 0, failed: 0 };
+  }
+  const unused = unusedMedia(files, model.mediaReferences(), Date.now());
+  if (!remove) return { count: unused.length, bytes: unused.reduce((n, f) => n + f.bytes, 0), failed: 0 };
+  // Check again just before moving, in case something started using a file in the meantime.
+  const still = new Set(unusedMedia(unused, model.mediaReferences(), Date.now()).map((f) => f.name));
+  let count = 0;
+  let bytes = 0;
+  let failed = 0;
+  for (const f of unused) {
+    if (!still.has(f.name)) continue;
+    try {
+      await shell.trashItem(join(mediaDir, f.name));
+      count += 1;
+      bytes += f.bytes;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { count, bytes, failed };
+}
+
 async function pickVideo(): Promise<MediaRef | null> {
   const paths = await chooseFiles(
     pickerOptions('Choose a looping video', ['openFile'], [{ name: 'Videos (MP4 or WebM)', extensions: [...VIDEO_EXTENSIONS] }])
@@ -420,6 +460,7 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.pickImage, () => pickImage());
   ipcMain.handle(CHANNELS.importSlides, () => importSlides());
   ipcMain.handle(CHANNELS.pickVideo, () => pickVideo());
+  ipcMain.handle(CHANNELS.tidyMedia, (_e, remove: unknown) => tidyMedia(remove === true));
   ipcMain.handle(CHANNELS.pickAudio, () => pickAudio());
   ipcMain.handle(CHANNELS.audioDevices, () => audioHost.devices());
   ipcMain.handle(CHANNELS.getAudioStatus, () => model.audioStatus());
